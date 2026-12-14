@@ -1,0 +1,37 @@
+# Home IO Control — édition communautaire française
+
+**Version candidate : v1.0.0-rc.1 (14 décembre 2026). Non validée sur matériel.**
+
+Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
+
+Le code original et ses mentions de licence restent inchangés. Cette édition n'est ni un produit Somfy officiel, ni une version officielle du projet amont.
+
+## Documentation
+
+- [Installation française et validation](docs/fr/installation.md)
+- [Configuration Heltec V3 sécurisée](config/examples/heltec-v3-fr.yaml)
+- [Exemple de secrets](config/examples/secrets-fr.yaml.example)
+- [Historique de notre fork](CHANGELOG.md)
+- [Documentation originale](README.md)
+- [Matrice de compatibilité amont](https://github.com/laberning/home_io_control/blob/main/docs/supported-devices.md)
+
+## Fonctionnalités héritées
+
+Pilotage local de volets, stores, éclairages et certains équipements de chauffage io-homecontrol ; retour d'état en mode bidirectionnel ; découverte des équipements ; récupération de la clé d'une passerelle compatible appartenant à l'utilisateur. La compatibilité et le retour d'état dépendent du modèle et du mode de communication. Somfy RTS n'est pas compatible.
+
+## Organisation
+
+- `main` : miroir de travail du projet amont, sans nos personnalisations ; synchronisation explicite.
+- `dev` : développements et essais de notre fork.
+- `stable` : point de départ conservé ; nouvelles versions intégrées seulement après validation.
+- `feature/*` : évolutions isolées.
+
+Base amont initiale : [0f3eb18](https://github.com/laberning/home_io_control/commit/0f3eb1842a5d57197386d0b40a6bc09b409ca961).
+
+## Versions
+
+Les numéros du fork sont indépendants du projet amont. Une version candidate est destinée aux essais ; une version stable requiert la compilation et les tests matériels décrits dans le guide. Ne jamais publier de clé IO, mot de passe Wi-Fi, clé API ou journal non expurgé.
+
+## Licence
+
+[MIT](LICENSE) — attribution originale conservée. Les éventuelles contributions au projet amont suivent ses règles de contribution.
