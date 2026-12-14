@@ -1,0 +1,54 @@
+name: Heltec V3 firmware CI
+
+on:
+  push:
+    branches: [feature/web-dashboard, dev, stable]
+    paths:
+      - "components/**"
+      - "config/examples/**"
+      - "tests/web/**"
+      - ".github/workflows/heltec-v3-ci.yml"
+  pull_request:
+    branches: [dev, stable]
+    paths:
+      - "components/**"
+      - "config/examples/**"
+      - "tests/web/**"
+      - ".github/workflows/heltec-v3-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check config/examples/io-web-dashboard.mjs
+      - run: node --test tests/web/dashboard.test.mjs
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare temporary test configuration
+        run: python3 tests/web/prepare_compile.py "$RUNNER_TEMP/hioc-web"
+      - name: Validate ESPHome configuration
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 config /config/io-homecontrol.yaml
+      - name: Compile Heltec V3 firmware
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 compile /config/io-homecontrol.yaml
+      - name: Delete temporary credentials and test firmware
+        if: always()
+        run: sudo rm -rf -- "$RUNNER_TEMP/hioc-web"
