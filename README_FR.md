@@ -11,6 +11,7 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 - [Installation française et validation](docs/fr/installation.md)
 - [Configuration Heltec V3 sécurisée](config/examples/heltec-v3-fr.yaml)
 - [Exemple de secrets](config/examples/secrets-fr.yaml.example)
+- [Interface web locale expérimentale (branche feature)](docs/fr/interface-web.md)
 - [Historique de notre fork](CHANGELOG.md)
 - [Documentation originale](README.md)
 - [Matrice de compatibilité amont](https://github.com/laberning/home_io_control/blob/main/docs/supported-devices.md)

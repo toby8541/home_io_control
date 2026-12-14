@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [Web prototype] — 2026-12-14 (branche feature/web-dashboard)
+
+- Interface web locale française optionnelle embarquée, flux d'états SSE, recherche, commandes de volets, diagnostics et thème automatique.
+- Authentification Digest, logs et OTA web désactivés ; pas de CDN à l'exécution.
+- 14 vérifications des fonctions de transformation effectuées ; compilation ESPHome, navigateur et tests matériels non validés.
+- Aucun changement radio ; pas de promotion vers dev/stable à ce stade.
+
 ## [1.0.0-rc.1] — 2026-12-14
 
 ### Ajouts
