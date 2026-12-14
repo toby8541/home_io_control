@@ -4,7 +4,7 @@ Version candidate web (non validée sur matériel). Ce module optionnel utilise 
 
 ## Installation
 
-1. Installer et valider d'abord [la passerelle de base](installation.md). ESPHome 2026.12 conseillé pour ce module (notamment authentification Digest).
+1. Installer et valider d'abord [la passerelle de base](installation.md). Cible CI : ESPHome 2026.11.3. La version précédente du prototype a compilé avec cette version ; les nouvelles mesures système restent à valider.
 2. Télécharger [io-web-dashboard.yaml](../../config/examples/io-web-dashboard.yaml) et [io-web-dashboard.mjs](../../config/examples/io-web-dashboard.mjs) depuis la branche feature/web-dashboard. Copier les deux dans le dossier ESPHome à côté du YAML de la passerelle. Ne pas inclure les fichiers à partir d'une URL au moment de l'exécution.
 3. Ajouter à secrets.yaml local, avec des valeurs uniques, jamais dans GitHub :
 
@@ -31,6 +31,7 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 - Volets/stores : ouverture, arrêt, fermeture via API REST ; affichage de la position publiée (estimée en 1W, et parfois optimiste en 2W avant confirmation). Les requêtes HTTP ne prouvent pas que le moteur a exécuté la commande.
 - Autres équipements et capteurs : consultation uniquement dans cette interface.
 - Signal Wi-Fi et IP de la passerelle. RSSI IO, erreurs, dernier contact si les entités de diagnostic sont effectivement exposées par le firmware. Voir [diagnostics amont](https://github.com/laberning/home_io_control/blob/main/docs/diagnostic-entities.md).
+- Navigation : Vue générale, Équipements, Diagnostics et Système. La page Système utilise les capteurs debug ESPHome (tas libre, minimum depuis démarrage, bloc libre maximal, fragmentation, temps de boucle), ainsi que version ESPHome, IP, Wi-Fi, motif de redémarrage et uptime SSE. Les valeurs sont absentes si non publiées ou si la connexion est perdue ; elles ne sont pas simulées. La RAM libre du tas n'est pas la RAM statique indiquée par le compilateur.
 - Aucun appareil fictif. La liste montre les entités configurées/publiées, pas un scan radio brut.
 
 ## Sécurité et limites
@@ -40,6 +41,8 @@ HTTP local, non chiffré : Digest protège le mot de passe contre l'envoi en cla
 Cette interface ne modifie pas le YAML, n'ajoute pas d'appareils à chaud, ne déclenche pas la récupération de clé et n'affiche pas les journaux. Les scan et appairage restent dans ESPHome/Home Assistant. Certains diagnostics sont désactivés par défaut ou absents selon le modèle ; ne pas confondre signal Wi-Fi et signal radio IO. Le serveur consomme de la RAM : vérifier la stabilité du hub avec/sans ce module.
 
 ## Tests
+
+[Compilation CI et reproduction](compilation-ci.md). Tester en plus les nouveaux capteurs système, leur actualisation et la navigation sur la carte physique.
 
 `node --test tests/web/dashboard.test.mjs` vérifie les fonctions de transformation (Node.js 18+). Cela ne remplace pas un test navigateur ou firmware.
 

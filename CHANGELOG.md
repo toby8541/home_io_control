@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.2 — développement] — 2026-12-14
+
+- Navigation en quatre pages : vue générale, équipements, diagnostics, système.
+- Mesures système périodiques : tas libre et minimum, bloc maximal, fragmentation, temps de boucle, Wi-Fi, IP, version ESPHome, motif du dernier redémarrage et uptime.
+- Tests unitaires de classification et de formatage ajoutés. Aucune valeur système fictive dans l’interface.
+- Le prototype précédent (commit 02a9c7b) a réussi les deux compilations GitHub Actions : RAM statique 31,5 %, flash 65,1 %. Nouvelle compilation et essais physiques requis ; aucune publication stable.
+
 ## [Web prototype] — 2026-12-14 (branche feature/web-dashboard)
 
 - Interface web locale française optionnelle embarquée, flux d'états SSE, recherche, commandes de volets, diagnostics et thème automatique.

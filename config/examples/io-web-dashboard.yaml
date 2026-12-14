@@ -17,13 +17,34 @@ web_server:
     username: !secret io_web_user
     password: !secret io_web_password
 
+debug:
+  update_interval: 30s
+
 sensor:
+  - platform: debug
+    free:
+      name: "Passerelle RAM libre"
+    min_free:
+      name: "Passerelle RAM minimale"
+    block:
+      name: "Passerelle bloc RAM"
+    fragmentation:
+      name: "Passerelle fragmentation RAM"
+    loop_time:
+      name: "Passerelle temps boucle"
   - platform: wifi_signal
     name: "Signal Wi-Fi passerelle"
     id: hioc_web_wifi_rssi
     update_interval: 60s
 
 text_sensor:
+  - platform: version
+    name: "Passerelle version ESPHome"
+    hide_hash: true
+    hide_timestamp: true
+  - platform: debug
+    reset_reason:
+      name: "Passerelle dernier redemarrage"
   - platform: wifi_info
     ip_address:
       name: "Adresse IP passerelle"

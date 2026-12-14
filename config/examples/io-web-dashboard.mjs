@@ -10,6 +10,36 @@ export function category(e){const p=entityParts(e.id);if(!p)return null;if(["cov
 
 export function mergeState(old, incoming){if(!incoming||!entityParts(incoming.id)||!category(incoming))return old??null;return {...old,...incoming}}
 
+
+const SYSTEM_FIELDS = [
+  {key:"heap",domain:"sensor",name:"Passerelle RAM libre",label:"RAM disponible",unit:"bytes"},
+  {key:"minHeap",domain:"sensor",name:"Passerelle RAM minimale",label:"Minimum RAM libre",unit:"bytes"},
+  {key:"block",domain:"sensor",name:"Passerelle bloc RAM",label:"Plus grand bloc libre",unit:"bytes"},
+  {key:"fragmentation",domain:"sensor",name:"Passerelle fragmentation RAM",label:"Fragmentation du tas",unit:"percent"},
+  {key:"loop",domain:"sensor",name:"Passerelle temps boucle",label:"Temps de boucle",unit:"ms"},
+  {key:"wifi",domain:"sensor",name:"Signal Wi-Fi passerelle",label:"Signal Wi-Fi",unit:"dBm"},
+  {key:"ip",domain:"text_sensor",name:"Adresse IP passerelle",label:"Adresse IP",unit:"text"},
+  {key:"version",domain:"text_sensor",name:"Passerelle version ESPHome",label:"Version ESPHome",unit:"text"},
+  {key:"reset",domain:"text_sensor",name:"Passerelle dernier redemarrage",label:"Motif du dernier redémarrage",unit:"text"}
+];
+export function normalizeName(s){return String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/^home io control /,"")}
+export function systemField(e){
+  const p=entityParts(e?.id);if(!p)return null;
+  const names=[normalizeName(p.name),normalizeName(e.name)];
+  return SYSTEM_FIELDS.find(f=>f.domain===p.domain&&names.includes(normalizeName(f.name)))??null;
+}
+export function formatSystemValue(field,e){
+  if(!field||!e)return "—";
+  const v=e.value??e.state;
+  if(field.unit==="text"){return typeof v==="string"&&v.trim()&&!/^(unknown|unavailable|nan|none)$/i.test(v.trim())?v:"—"}
+  if(typeof v!=="number"&&typeof v!=="string")return "—";
+  if(typeof v==="string"&&!/^-?\d+(?:\.\d+)?(?:\s*(?:B|%|ms|dBm))?$/.test(v.trim()))return "—";
+  const n=typeof v==="number"?v:parseFloat(v);
+  if(!Number.isFinite(n)||(field.unit!=="dBm"&&n<0)||(field.unit==="percent"&&n>100))return "—";
+  if(field.unit==="bytes")return (n/1024).toLocaleString("fr-FR",{maximumFractionDigits:1})+" Kio";
+  return n.toLocaleString("fr-FR",{maximumFractionDigits:1})+" "+(field.unit==="percent"?"%":field.unit);
+}
+
 // No CDN, no cloud, no credentials stored in the browser by this application.
 const CSS = `
 :root{color-scheme:light dark;--bg:#edf2f7;--panel:#fff;--ink:#17263a;--sub:#516174;--line:#dbe4ed;--accent:#176c80;--ok:#0c7955;--warn:#946000;--soft:#e6f4f4}
@@ -24,6 +54,7 @@ const CSS = `
 .device .kind{font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}.device .value{font-size:25px;font-weight:650;margin:9px 0;overflow-wrap:anywhere}.bar{height:7px;background:var(--line);border-radius:8px;overflow:hidden;margin:6px 0 12px}.bar span{display:block;height:100%;background:var(--accent)}
 .controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}button{font:inherit;font-weight:600;cursor:pointer;padding:9px 11px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:9px}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .notice{color:var(--sub);font-size:13px;min-height:22px;margin-top:10px}.empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--sub);grid-column:1/-1}.hioc footer{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}.stale{opacity:.68}
+.hioc [hidden]{display:none!important}.nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}.nav button[aria-current="page"]{background:var(--accent);color:var(--panel)}.system-note{margin:12px 0 20px}.system-grid .tile strong{font-size:clamp(17px,2.4vw,25px)}
 @media(max-width:550px){.hioc{padding:16px 12px}.summary{grid-template-columns:1fr 1fr}.summary .tile:last-child{grid-column:1/-1}.device{padding:13px}}
 `;
 const labels={cover:"Volet / store",light:"Éclairage",climate:"Chauffage",water_heater:"Chauffe-eau",switch:"Interrupteur",lock:"Serrure",fan:"Ventilation",valve:"Vanne",sensor:"Capteur",binary_sensor:"État",text_sensor:"Diagnostic"};
@@ -33,10 +64,10 @@ function mount(){
   const style=node("style");style.textContent=CSS;document.head.append(style);
   const root=node("main","hioc");
   // Static template only. All data from the device enters through textContent.
-  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><section class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><h2>Équipements</h2><section id="hioc-devices" class="cards"></section><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
+  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="system">Système</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><section id="hioc-devices" class="cards"></section></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
   document.body.replaceChildren(root);
   const $=id=>root.querySelector("#hioc-"+id);
-  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null;const pending=new Set();
+  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview";const pending=new Set();
   const notice=t=>{$("notice").textContent=t};
   function active(){return connected&&Date.now()-lastEvent<35000}
   function schedule(){if(scheduled===null)scheduled=setTimeout(()=>{scheduled=null;render()},180)}
@@ -58,14 +89,34 @@ function mount(){
     return box
   }
   function renderGroup(el,items,empty){const fragment=document.createDocumentFragment();if(!items.length)fragment.append(node("p","empty",empty));else for(const e of items)fragment.append(makeCard(e));el.replaceChildren(fragment)}
+  function renderSystem(all,online){
+    const tiles=document.createDocumentFragment();
+    for(const field of [{key:"uptime",label:"Durée de fonctionnement"},...SYSTEM_FIELDS]){
+      const tile=node("div","tile");
+      const entity=all.find(e=>systemField(e)?.key===field.key);
+      const value=online?(field.key==="uptime"?fmtUptime(uptime):formatSystemValue(field,entity)):"—";
+      tile.append(node("span","muted",field.label),node("strong","",value));tiles.append(tile);
+    }
+    $("system").replaceChildren(tiles);
+  }
+  function showPage(){
+    for(const b of root.querySelectorAll("nav button[data-page]")){
+      if(b.dataset.page===page)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+    }
+    $("summary").hidden=page!=="overview";$("toolbar").hidden=page==="system";
+    $("equipment-page").hidden=page!=="overview"&&page!=="equipment";
+    $("diagnostics-page").hidden=page!=="overview"&&page!=="diagnostics";
+    $("system-page").hidden=page!=="system";
+  }
   function render(){
     const online=active();$("status").textContent=online?"Connecté en local":"Déconnecté / données en attente";$("status").classList.toggle("online",online);
-    const all=[...entities.values()], eq=all.filter(e=>category(e)==="equipment"),diag=all.filter(e=>category(e)==="diagnostic");
+    const all=[...entities.values()], eq=all.filter(e=>category(e)==="equipment"),diag=all.filter(e=>category(e)==="diagnostic"&&!systemField(e));
     $("count").textContent=online?String(eq.length):"—";$("diags").textContent=online?String(diag.length):"—";$("uptime").textContent=online?fmtUptime(uptime):"—";
     const q=$("search").value.trim().toLocaleLowerCase("fr");const match=e=>[e.name,e.id,e.state].some(v=>String(v??"").toLocaleLowerCase("fr").includes(q));const sort=(a,b)=>String(a.name??a.id).localeCompare(String(b.name??b.id),"fr");
     for(const el of [$("devices"),$("diagnostics")])el.classList.toggle("stale",!online);
     renderGroup($("devices"),eq.filter(match).sort(sort),q?"Aucun résultat.":"Aucun équipement publié. Ajouter les appareils au YAML ESPHome.");
     renderGroup($("diagnostics"),diag.filter(match).sort(sort),q?"Aucun résultat.":"Aucun diagnostic publié pour le moment.");
+    renderSystem(all,online);showPage();
   }
   async function send(id,action){
     const path=coverPath(id,action);if(!path||!active()||(pending.has(id)&&action!=="stop"))return;
@@ -84,6 +135,7 @@ function mount(){
     source.addEventListener("state",event=>{if(es!==source)return;lastEvent=Date.now();try{const e=JSON.parse(event.data);const next=mergeState(entities.get(e.id),e);if(next)entities.set(e.id,next)}catch{}schedule()});
     source.onerror=()=>{if(es!==source)return;connected=false;notice("Flux interrompu. Reconnexion automatique en cours ; les états affichés peuvent être périmés.");schedule()}
   }
+  for(const b of root.querySelectorAll("nav button[data-page]"))b.addEventListener("click",()=>{page=b.dataset.page;render()});
   $("search").addEventListener("input",schedule);$("reconnect").addEventListener("click",connect);window.addEventListener("pagehide",()=>{es?.close()});window.addEventListener("pageshow",e=>{if(e.persisted)connect()});
   setInterval(()=>{if(!active()&&connected){connected=false;notice("Flux sans réponse. Reconnexion…");connect()}else schedule()},10000);
   render();connect()
