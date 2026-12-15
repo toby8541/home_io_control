@@ -161,7 +161,8 @@ fuzz-frame: tools
 		components/home_io_control/device_types.cpp \
 		components/home_io_control/device_heating_profiles.cpp components/home_io_control/device_heating.cpp \
 		components/home_io_control/proto_private_registers.cpp components/home_io_control/proto_value_codecs.cpp \
-		components/home_io_control/proto_crypto.cpp tests/fuzz/fuzz_frame_parse.cpp)
+		components/home_io_control/proto_crypto.cpp components/home_io_control/proto_constants.cpp \
+		tests/fuzz/fuzz_frame_parse.cpp)
 
 fuzz-bridle-codec: tools
 	$(call FUZZ_RUN,fuzz_bridle_codec,--bridle,seeds_bridle,\
@@ -347,7 +348,7 @@ clean-test-cache:
 # otherwise, so a new config can never silently drop out of CI.
 FIRMWARE_TEST_GROUP_1 := test-esp32-arduino.yaml test-esp32-esp-idf-tuning.yaml
 FIRMWARE_TEST_GROUP_2 := test-esp32-bridle.yaml test-esp32-bridle-868.yaml test-esp32-esp-idf.yaml test-esp32-mqtt.yaml
-FIRMWARE_TEST_GROUP_3 := test-esp32-lr1121.yaml test-esp32-sx1262-fem-xy16p35.yaml test-esp32-sx1262-fem.yaml
+FIRMWARE_TEST_GROUP_3 := test-esp32-lr1121.yaml test-esp32-sx1262-fem-xy16p35.yaml test-esp32-sx1262-fem.yaml test-esp32-sx1276-software.yaml
 FIRMWARE_TEST_GROUP_4 := test-esp32c3-bridle-supermini.yaml test-esp32-mqtt-no-api.yaml test-esp32-bridle-update.yaml
 FIRMWARE_TEST_GROUPS := $(FIRMWARE_TEST_GROUP_1) $(FIRMWARE_TEST_GROUP_2) $(FIRMWARE_TEST_GROUP_3) $(FIRMWARE_TEST_GROUP_4)
 FIRMWARE_TEST_EXCLUDED := test-esp32-lr1121-fwupdate.yaml

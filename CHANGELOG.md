@@ -2,6 +2,16 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.3 — développement] — 2026-12-15
+
+- Synchronisation intégrale des 10 commits amont depuis `0f3eb18` jusqu'à `7246a4c` (77 fichiers).
+- Réception radio SX1262 : récupération de certaines trames avec défaut de cadrage lorsque le CRC est valide, correction ciblée d'un bit dans une réponse d'authentification attendue, reprise plus rapide après réponse endommagée.
+- Nouveau pilote SX1276 logiciel optionnel ; identification des Calypso V2 et Split V2 et amélioration des suggestions YAML ; diagnostics chauffage et tests amont actualisés.
+- Conservation de l'interface web, de la page Système, de la configuration et du workflow Heltec V3. Aucun conflit de fichiers.
+- Fusion avec les deux historiques Git. CI de la rc.3 à vérifier ; essais physiques et validation de la migration TaHoma toujours requis.
+
+Voir [Synchronisation amont](docs/fr/synchronisation-amont.md).
+
 ## [1.0.0-rc.2 — développement] — 2026-12-14
 
 - Navigation en quatre pages : vue générale, équipements, diagnostics, système.
