@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -41,4 +41,18 @@ test("mesures système et valeurs manquantes",()=>{
  assert.equal(formatSystemValue(frag,{value:110}),"—");
  const ip=systemField({id:"text_sensor/Adresse IP passerelle"});
  assert.equal(formatSystemValue(ip,{value:"192.168.1.10"}),"192.168.1.10");
+});
+
+test("assistant de migration manuel, borné et réinitialisable",()=>{
+ assert.equal(MIGRATION_STEPS.length,7);
+ assert.equal(migrationProgress(-2),0);
+ assert.equal(migrationProgress(99),7);
+ assert.equal(migrationProgress("7"),0);
+ assert.equal(migrationTransition(0,"confirm"),1);
+ assert.equal(migrationTransition(7,"confirm"),7);
+ assert.equal(migrationTransition(0,"back"),0);
+ assert.equal(migrationTransition(5,"back"),4);
+ assert.equal(migrationTransition(5,"reset"),0);
+ assert.equal(migrationTransition(2,"unknown"),2);
+ assert.ok(MIGRATION_STEPS.every(s=>typeof s.title==="string"&&typeof s.description==="string"));
 });

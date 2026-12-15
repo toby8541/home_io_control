@@ -16,9 +16,13 @@ Depuis la racine du dépôt, sur Linux avec Python 3 et Docker :
 
 ```sh
 TMP=$(mktemp -d)
-python3 tests/web/prepare_compile.py "$TMP"
+python3 tests/web/prepare_compile.py "$TMP" daily
 docker run --rm -v "$TMP:/config" ghcr.io/esphome/esphome:2026.11.3 config /config/io-homecontrol.yaml
 docker run --rm -v "$TMP:/config" ghcr.io/esphome/esphome:2026.11.3 compile /config/io-homecontrol.yaml
 ```
 
 Supprimer le répertoire temporaire après le test. Ne jamais flasher le binaire de CI sur une vraie installation. Garder la validation physique et la revue avant publication stable.
+
+## rc.4
+
+La CI compile les profils `migration` (sans serveur web) et `daily` (avec interface web, récupération désactivée) séparément et teste le contrôle de format des secrets avec des données synthétiques. Pour reproduire le second profil, utiliser un nouveau répertoire vide et remplacer `daily` par `migration`. Ne jamais utiliser un véritable fichier de secrets en CI.

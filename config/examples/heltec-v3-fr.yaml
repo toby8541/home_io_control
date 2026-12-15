@@ -1,9 +1,10 @@
-# Home IO Control — fork français, v1.0.0-rc.1
+# Home IO Control — profil de migration privé, v1.0.0-rc.4
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
 # Remplir secrets.yaml et choisir une identité provisoire unique.
 # Pour une installation existante, récupérer ensuite l'identité de la passerelle.
+# NE PAS inclure io-web-dashboard.yaml ou tout web_server dans ce profil.
 esphome:
   name: io-homecontrol
   friendly_name: Home IO Control
@@ -32,7 +33,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: dev
+      ref: cc84f234e10e846d2aacab5fe17483a72e1f71ea
 
 spi:
   clk_pin: 9
@@ -49,7 +50,7 @@ home_io_control:
   node_id: !secret io_node_id
   system_key: !secret io_system_key
 
-  # Désactiver les fonctions d'enrôlement inutiles après validation.
+  # Mode temporaire de migration. Passer au profil quotidien après validation.
   discover_and_pair_button: true
   accept_foreign_pairing: true
   scan_paired_devices_button: true

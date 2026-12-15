@@ -40,6 +40,25 @@ export function formatSystemValue(field,e){
   return n.toLocaleString("fr-FR",{maximumFractionDigits:1})+" "+(field.unit==="percent"?"%":field.unit);
 }
 
+
+export const MIGRATION_STEPS=Object.freeze([
+  ["Inventaire et sauvegarde","Inventorier les appareils IO, RTS et autres, les scénarios TaHoma, les automatismes Home Assistant et conserver les télécommandes. Garder la box en service."],
+  ["Mode migration privé","Sur sa propre installation, utiliser le profil heltec-v3-fr.yaml sans serveur web. Ouvrir les journaux uniquement depuis ESPHome sur une machine de confiance. Ne partager aucun journal de récupération."],
+  ["Transfert et conservation locale","Suivre la procédure de récupération existante du projet depuis ESPHome. Conserver l’identité et la clé uniquement dans secrets.yaml local et une sauvegarde chiffrée. Attendre la fin du mode de récupération."],
+  ["Vérification réelle","Recompiler avec les secrets locaux. Lancer Scan Paired Devices depuis ESPHome et tester un appareil. La syntaxe de la clé ou un scan vide ne prouvent pas qu’elle est valide. Ne jamais réinitialiser les moteurs pour cette migration."],
+  ["Passage au mode quotidien","Utiliser heltec-v3-quotidien.yaml, reprendre les entités testées, désactiver la récupération et l’appairage, protéger l’interface par un mot de passe distinct. Arrêter temporairement TaHoma et vérifier les commandes et retours d’état."],
+  ["Autonomie et restauration","Tester chaque appareil et chaque automatisme, les télécommandes, le redémarrage, la coupure Internet et la restauration sur une passerelle de secours. Conserver TaHoma hors tension comme retour arrière."],
+  ["Migration confirmée par le propriétaire","Tous les appareils et fonctions utilisés ont été vérifiés sans TaHoma. Les appareils non compatibles ont une solution de remplacement. Ne retirer Overkiz qu’après avoir migré les automatismes."]
+].map(([title,description])=>Object.freeze({title,description})));
+export function migrationProgress(value){return Number.isInteger(value)?Math.min(MIGRATION_STEPS.length,Math.max(0,value)):0}
+export function migrationTransition(progress,action){
+  const n=migrationProgress(progress);
+  if(action==="confirm")return Math.min(n+1,MIGRATION_STEPS.length);
+  if(action==="back")return Math.max(0,n-1);
+  if(action==="reset")return 0;
+  return n;
+}
+
 // No CDN, no cloud, no credentials stored in the browser by this application.
 const CSS = `
 :root{color-scheme:light dark;--bg:#edf2f7;--panel:#fff;--ink:#17263a;--sub:#516174;--line:#dbe4ed;--accent:#176c80;--ok:#0c7955;--warn:#946000;--soft:#e6f4f4}
@@ -55,6 +74,7 @@ const CSS = `
 .controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}button{font:inherit;font-weight:600;cursor:pointer;padding:9px 11px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:9px}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .notice{color:var(--sub);font-size:13px;min-height:22px;margin-top:10px}.empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--sub);grid-column:1/-1}.hioc footer{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}.stale{opacity:.68}
 .hioc [hidden]{display:none!important}.nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}.nav button[aria-current="page"]{background:var(--accent);color:var(--panel)}.system-note{margin:12px 0 20px}.system-grid .tile strong{font-size:clamp(17px,2.4vw,25px)}
+.migration-step{margin:9px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}.migration-step.current{border-color:var(--accent)}.migration-step p{margin:7px 0 0}.migration-step label{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.migration-step input{margin-top:5px}.migration-info{border-left:3px solid var(--accent);padding:10px 12px;background:var(--panel);margin-bottom:16px}.migration-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 @media(max-width:550px){.hioc{padding:16px 12px}.summary{grid-template-columns:1fr 1fr}.summary .tile:last-child{grid-column:1/-1}.device{padding:13px}}
 `;
 const labels={cover:"Volet / store",light:"Éclairage",climate:"Chauffage",water_heater:"Chauffe-eau",switch:"Interrupteur",lock:"Serrure",fan:"Ventilation",valve:"Vanne",sensor:"Capteur",binary_sensor:"État",text_sensor:"Diagnostic"};
@@ -64,10 +84,10 @@ function mount(){
   const style=node("style");style.textContent=CSS;document.head.append(style);
   const root=node("main","hioc");
   // Static template only. All data from the device enters through textContent.
-  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="system">Système</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><section id="hioc-devices" class="cards"></section></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
+  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="system">Système</button><button type="button" data-page="migration">Migration</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><section id="hioc-devices" class="cards"></section></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p></section><section id="hioc-migration-page" hidden><h2>Remplacer TaHoma</h2><p class="migration-info">Assistant de préparation et de contrôle manuel. Aucune clé à saisir, aucun journal lu et aucune commande radio déclenchée par cette page. Les étapes cochées ne prouvent pas la réussite matérielle. La progression n’est gardée que dans cette page ouverte.</p><div id="hioc-migration"></div></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
   document.body.replaceChildren(root);
   const $=id=>root.querySelector("#hioc-"+id);
-  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview";const pending=new Set();
+  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview",migration=0;const pending=new Set();
   const notice=t=>{$("notice").textContent=t};
   function active(){return connected&&Date.now()-lastEvent<35000}
   function schedule(){if(scheduled===null)scheduled=setTimeout(()=>{scheduled=null;render()},180)}
@@ -99,14 +119,38 @@ function mount(){
     }
     $("system").replaceChildren(tiles);
   }
+  function renderMigration(){
+    const area=$("migration"),content=document.createDocumentFragment(),n=migrationProgress(migration);
+    content.append(node("p","muted",n+" / "+MIGRATION_STEPS.length+" étapes déclarées par vous"));
+    MIGRATION_STEPS.forEach((step,i)=>{
+      const item=node("article","migration-step"+(i===n?" current":""));
+      item.append(node("h3","",(i+1)+". "+step.title),node("p","muted",i<n?"Déclarée effectuée":i===n?"Étape actuelle":"À effectuer"));
+      if(i===n){
+        item.append(node("p","",step.description));
+        const label=node("label"),check=node("input");check.type="checkbox";
+        label.append(check,node("span","","Je confirme avoir effectué et vérifié cette étape."));
+        const b=node("button","","Confirmer et continuer");b.type="button";b.disabled=true;
+        check.addEventListener("change",()=>{b.disabled=!check.checked});
+        b.addEventListener("click",()=>{if(check.checked&&migration===i){migration=migrationTransition(migration,"confirm");renderMigration()}});
+        const actions=node("div","migration-actions");actions.append(b);item.append(label,actions);
+      }
+      content.append(item);
+    });
+    if(n===MIGRATION_STEPS.length)content.append(node("p","migration-info","Checklist terminée selon vos confirmations. Le firmware ne certifie pas l’autonomie réelle. Conserver une sauvegarde et le retour arrière."));
+    const actions=node("div","migration-actions");
+    for(const [action,label] of [["back","Étape précédente"],["reset","Recommencer"]]){
+      const b=node("button","",label);b.type="button";b.disabled=n===0;
+      b.addEventListener("click",()=>{migration=migrationTransition(migration,action);renderMigration()});actions.append(b);
+    }content.append(actions);area.replaceChildren(content);
+  }
   function showPage(){
     for(const b of root.querySelectorAll("nav button[data-page]")){
       if(b.dataset.page===page)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
     }
-    $("summary").hidden=page!=="overview";$("toolbar").hidden=page==="system";
+    $("summary").hidden=page!=="overview";$("toolbar").hidden=page==="system"||page==="migration";
     $("equipment-page").hidden=page!=="overview"&&page!=="equipment";
     $("diagnostics-page").hidden=page!=="overview"&&page!=="diagnostics";
-    $("system-page").hidden=page!=="system";
+    $("system-page").hidden=page!=="system";$("migration-page").hidden=page!=="migration";
   }
   function render(){
     const online=active();$("status").textContent=online?"Connecté en local":"Déconnecté / données en attente";$("status").classList.toggle("online",online);
@@ -135,7 +179,7 @@ function mount(){
     source.addEventListener("state",event=>{if(es!==source)return;lastEvent=Date.now();try{const e=JSON.parse(event.data);const next=mergeState(entities.get(e.id),e);if(next)entities.set(e.id,next)}catch{}schedule()});
     source.onerror=()=>{if(es!==source)return;connected=false;notice("Flux interrompu. Reconnexion automatique en cours ; les états affichés peuvent être périmés.");schedule()}
   }
-  for(const b of root.querySelectorAll("nav button[data-page]"))b.addEventListener("click",()=>{page=b.dataset.page;render()});
+  for(const b of root.querySelectorAll("nav button[data-page]"))b.addEventListener("click",()=>{page=b.dataset.page;if(page==="migration")renderMigration();render()});
   $("search").addEventListener("input",schedule);$("reconnect").addEventListener("click",connect);window.addEventListener("pagehide",()=>{es?.close()});window.addEventListener("pageshow",e=>{if(e.persisted)connect()});
   setInterval(()=>{if(!active()&&connected){connected=false;notice("Flux sans réponse. Reconnexion…");connect()}else schedule()},10000);
   render();connect()

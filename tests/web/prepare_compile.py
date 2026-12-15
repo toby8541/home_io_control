@@ -11,11 +11,15 @@ target.mkdir(parents=True, exist_ok=True)
 if any(target.iterdir()):
     raise SystemExit("Use an empty target directory.")
 examples = root / "config/examples"
-starter = (examples / "heltec-v3-fr.yaml").read_text(encoding="utf-8")
+profile = sys.argv[2] if len(sys.argv) > 2 else "daily"
+if profile not in ("migration", "daily"):
+    raise SystemExit("Unknown test profile.")
+filename = "heltec-v3-fr.yaml" if profile == "migration" else "heltec-v3-quotidien.yaml"
+starter = (examples / filename).read_text(encoding="utf-8")
 old = """  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: dev"""
+      ref: cc84f234e10e846d2aacab5fe17483a72e1f71ea"""
 new = """  - source:
       type: local
       path: components"""
@@ -23,9 +27,6 @@ if starter.count(old) != 1:
     raise SystemExit("Starter source changed; review the CI fixture.")
 starter = starter.replace(old, new)
 starter += """
-packages:
-  hioc_web: !include io-web-dashboard.yaml
-
 cover:
   - platform: home_io_control
     name: "CI Test Shutter"
@@ -50,4 +51,5 @@ values = {
 (target / "secrets.yaml").write_text(
     "".join(f'{key}: "{value}"\n' for key, value in values.items()), encoding="utf-8"
 )
+(target / "secrets.yaml").chmod(0o600)
 print("Temporary compile fixture ready; do not flash or publish it.")

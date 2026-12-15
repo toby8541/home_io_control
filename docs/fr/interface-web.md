@@ -4,7 +4,7 @@ Version candidate web (non validée sur matériel). Ce module optionnel utilise 
 
 ## Installation
 
-1. Installer et valider d'abord [la passerelle de base](installation.md). Cible CI : ESPHome 2026.11.3. La version précédente du prototype a compilé avec cette version ; les nouvelles mesures système restent à valider.
+1. Installer et valider d'abord [la passerelle de base](installation.md) en mode privé sans web. Suivre [la migration](migration-tahoma.md), puis utiliser le profil quotidien avec récupération désactivée. Cible CI : ESPHome 2026.11.3.
 2. Télécharger [io-web-dashboard.yaml](../../config/examples/io-web-dashboard.yaml) et [io-web-dashboard.mjs](../../config/examples/io-web-dashboard.mjs) depuis la branche feature/web-dashboard. Copier les deux dans le dossier ESPHome à côté du YAML de la passerelle. Ne pas inclure les fichiers à partir d'une URL au moment de l'exécution.
 3. Ajouter à secrets.yaml local, avec des valeurs uniques, jamais dans GitHub :
 
@@ -33,6 +33,8 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 - Signal Wi-Fi et IP de la passerelle. RSSI IO, erreurs, dernier contact si les entités de diagnostic sont effectivement exposées par le firmware. Voir [diagnostics amont](https://github.com/laberning/home_io_control/blob/main/docs/diagnostic-entities.md).
 - Navigation : Vue générale, Équipements, Diagnostics et Système. La page Système utilise les capteurs debug ESPHome (tas libre, minimum depuis démarrage, bloc libre maximal, fragmentation, temps de boucle), ainsi que version ESPHome, IP, Wi-Fi, motif de redémarrage et uptime SSE. Les valeurs sont absentes si non publiées ou si la connexion est perdue ; elles ne sont pas simulées. La RAM libre du tas n'est pas la RAM statique indiquée par le compilateur.
 - Aucun appareil fictif. La liste montre les entités configurées/publiées, pas un scan radio brut.
+
+- Page Migration : checklist manuelle, sans saisie de clé ni appel radio, sans persistance des confirmations. Voir [le guide](migration-tahoma.md).
 
 ## Sécurité et limites
 

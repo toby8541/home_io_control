@@ -2,6 +2,8 @@
 
 Ce guide est prévu pour Home Assistant OS et une Heltec WiFi LoRa 32 V3 / V3.2 / V3.4 avec SX1262 et antenne 868 MHz. Autres cartes : [documentation amont](https://github.com/laberning/home_io_control/blob/main/docs/hardware.md). Cette configuration n'est pas encore testée sur matériel.
 
+Pour la rc.4, suivre aussi [les deux profils et l'assistant de migration TaHoma](migration-tahoma.md). Ne pas activer le serveur web pendant la manipulation des clés.
+
 ## 1. Préparer
 
 - ESPHome Device Builder 2026.6.0 ou supérieur ; suivre les exigences amont si elles changent.

@@ -2,6 +2,14 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.4 — développement] — 2026-12-15
+
+- Assistant de migration manuel en sept étapes dans l'interface, aucune saisie de clé et aucune extraction déclenchée par le navigateur.
+- Deux profils distincts : migration privée sans web ; fonctionnement quotidien avec options de récupération/découverte désactivées et logs INFO.
+- Contrôle local des formats IO et des permissions POSIX sans affichage des secrets ; guide de sauvegarde protégée.
+- Tests JavaScript et Python, compilation CI des deux profils avec identifiants fictifs. Validation matérielle et restauration encore à tester.
+- Base radio rc.3 conservée. Les deux compilations rc.3 ont réussi (RAM statique 31,6 %, flash 65,7 %).
+
 ## [1.0.0-rc.3 — développement] — 2026-12-15
 
 - Synchronisation intégrale des 10 commits amont depuis `0f3eb18` jusqu'à `7246a4c` (77 fichiers).
