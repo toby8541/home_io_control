@@ -26,3 +26,7 @@ Supprimer le répertoire temporaire après le test. Ne jamais flasher le binaire
 ## rc.4
 
 La CI compile les profils `migration` (sans serveur web) et `daily` (avec interface web, récupération désactivée) séparément et teste le contrôle de format des secrets avec des données synthétiques. Pour reproduire le second profil, utiliser un nouveau répertoire vide et remplacer `daily` par `migration`. Ne jamais utiliser un véritable fichier de secrets en CI.
+
+## rc.6
+
+Le job backup-restore installe la bibliothèque cryptography et exécute les tests de l'archive chiffrée, de la restauration et des refus de sécurité sur données fictives. Reproduction : `python -m pip install -r scripts/requirements-io-backup.txt` puis `python tests/web/test_io_backup.py`. Ne pas utiliser une véritable sauvegarde en CI.

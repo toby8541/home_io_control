@@ -42,3 +42,5 @@ Tester chaque commande et retour d'état, les télécommandes physiques, le red�
 La CI teste JavaScript, l'outil de contrôle des secrets avec des valeurs fictives, et compile les deux profils ESPHome. Les tests ne certifient pas la sécurité du réseau, l'absence de fuite dans tous les logs amont, ni le fonctionnement radio. Une installation physique et des essais de restauration sont indispensables avant la version stable.
 
 Pour la rc.5, utiliser [le gestionnaire d'équipements](gestionnaire-equipements.md) pour préparer le YAML des appareils détectés, sans coller de journal de récupération ni de clé.
+
+Pour préparer un remplacement de carte, utiliser [la sauvegarde chiffrée locale rc.6](sauvegarde-restauration.md). Ne jamais envoyer de fichier de secrets ni de phrase secrète au navigateur de la passerelle.

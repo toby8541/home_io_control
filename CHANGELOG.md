@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.6 — développement] — 2026-12-15
+
+- Outil local de sauvegarde/restauration de fichiers sélectionnés, format versionné .hioc, AES-256-GCM et scrypt, phrase secrète saisie sans écho.
+- Vérification d'intégrité et restauration vers un dossier neuf, refus des écrasements, chemins non sûrs et liens symboliques de la source ; limites de taille.
+- Documentation du remplacement de carte, des dépendances et des compteurs 1W à préserver séparément. Pas de sauvegarde des secrets via HTTP, de copie flash ni de restauration radio automatique.
+- Job CI supplémentaire backup-restore avec données synthétiques ; les deux workflows rc.5 ont réussi. Validation physique et restauration réelle requises.
+
 ## [1.0.0-rc.5 — développement] — 2026-12-15
 
 - Nouvelle page Configuration : import manuel du message expurgé Scan Paired Devices, distinction des appareils connus/nouveaux, affichage RSSI et sous-type, sélection et renommage avant export YAML.
