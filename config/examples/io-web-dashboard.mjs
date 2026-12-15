@@ -59,6 +59,98 @@ export function migrationTransition(progress,action){
   return n;
 }
 
+
+const IMPORT_TYPES=Object.freeze({
+  cover:["interior_venetian_blind","roller_shutter","vertical_exterior_awning","window_opener","garage_opener","gate_opener","rolling_door_opener","vertical_interior_blind","dual_roller_shutter","horizontal_awning","exterior_venetian_blind","louvre_blind","curtain_track","swinging_shutter","sliding_window","bioclimatic_pergola"],
+  light:["light"],switch:["on_off_switch"]
+});
+const IMPORT_CODES=Object.freeze({interior_venetian_blind:1,roller_shutter:2,vertical_exterior_awning:3,window_opener:4,garage_opener:5,light:6,gate_opener:7,rolling_door_opener:8,vertical_interior_blind:10,dual_roller_shutter:13,on_off_switch:15,horizontal_awning:16,exterior_venetian_blind:17,louvre_blind:18,curtain_track:19,swinging_shutter:24,sliding_window:27,bioclimatic_pergola:29});
+const IMPORT_FLAGS=Object.freeze({cover:["low_power","battery","invert_position"],light:["low_power","dimmable"],switch:["low_power"]});
+const SECRET_PATTERN=/(?:[0-9a-f]{32,}|!\s*secret\b|DEVICE KEY BELOW|SYSTEM KEY BELOW|END OF DEVICE KEY|(?:^|\n)\s*(?:system_key|io_system_key|password|api_key|wifi_password|node_id)\s*:)/i;
+export function validDeviceName(name){
+  return typeof name==="string"&&name.length>=1&&name.length<=80&&name===name.trim()&&/^[\p{L}\p{M}\p{N} _.'’()/-]+$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)&&!SECRET_PATTERN.test(name);
+}
+function decodeImportName(s){
+  // ESPHome's upstream YAML string escapes some characters that JSON does not.
+  // Never interpret templates or arbitrary YAML. If a name is outside this subset, request a manual rename.
+  try{
+    const v=JSON.parse(s);
+    return validDeviceName(v)?v:null;
+  }catch{return null}
+}
+function validDraft(d){
+  if(!d||!Object.hasOwn(IMPORT_TYPES,d.platform)||!IMPORT_TYPES[d.platform].includes(d.type)||!validDeviceName(d.name)||!(/^[0-9A-F]{6}$/.test(d.id))||!Number.isInteger(d.subtype)||d.subtype<0||d.subtype>63)return false;
+  if(d.model!==undefined&&!(d.model==="rs100_solar"&&d.type==="vertical_exterior_awning"))return false;
+  if(!d.flags||Object.keys(d.flags).some(k=>!IMPORT_FLAGS[d.platform].includes(k)||d.flags[k]!==true))return false;
+  if(d.flags.dimmable&&d.subtype===58)return false;
+  return true;
+}
+export function parseScanReport(input){
+  const fail=error=>({devices:[],error,truncated:false});
+  if(typeof input!=="string"||input.length>65536)return fail("Rapport trop volumineux ou invalide.");
+  if(SECRET_PATTERN.test(input))return fail("Rapport refusé : données sensibles possibles. Utiliser uniquement le message de résultat expurgé, jamais les journaux.");
+  const lines=input.replace(/\r\n/g,"\n").trim().split("\n");
+  const head=/^Roll-call: (\d+) devices? detected \((\d+) known, (\d+) unknown\)$/.exec(lines[0]);
+  if(!head||Number(head[1])>24||Number(head[1])!==Number(head[2])+Number(head[3]))return fail("Format de rapport Scan Paired Devices non reconnu.");
+  let section="",current=null,truncated=false;const records=[];
+  const row=/^\s{2}([0-9A-Fa-f]{6}): .+? \(0x([0-9a-f]{1,2})\/(\d+)\)(.*?) \[(known|unknown)\]$/i;
+  for(const line of lines.slice(1)){
+    if(line==="Known:"||line==="Unknown:"){section=line.slice(0,-1).toLowerCase();current=null;continue}
+    if(/^NOTE: more than 24 devices answered/.test(line))truncated=true;
+    const m=row.exec(line);
+    if(m){
+      if(section!==m[5].toLowerCase()||records.length>=24)return fail("Rapport incohérent.");
+      const rssi=/\brssi=(-?\d+)dBm\b/.exec(m[4]);
+      current={id:m[1].toUpperCase(),typeCode:parseInt(m[2],16),subtype:Number(m[3]),known:section==="known",privateKey:/\bkey=/.test(m[4]),rssi:rssi?Number(rssi[1]):null,power:/\bpower_save=low_power\b/.test(m[4]),platform:null,fields:Object.create(null),invalid:false,started:false};
+      records.push(current);continue;
+    }
+    if(!current||current.known||current.privateKey)continue;
+    if(/^    Paste this into your YAML to register it:$/.test(line))continue;
+    const p=/^  (cover|light|switch):$/.exec(line);
+    if(p){if(current.platform||current.started)current.invalid=true;current.platform=p[1];continue}
+    if(/^  - platform: home_io_control$/.test(line)){if(!current.platform||current.started)current.invalid=true;current.started=true;continue}
+    const field=/^    ([a-z_]+): (.*)$/.exec(line);
+    if(field&&current.started){
+      const k=field[1];
+      if(Object.hasOwn(current.fields,k)||!["name","io_device_id","io_device_type","io_subtype","io_model","low_power","battery","invert_position","dimmable"].includes(k)){current.invalid=true;continue}
+      current.fields[k]=field[2];continue;
+    }
+    if(line.trim()&&current.platform)current.invalid=true;
+  }
+  if(records.length!==Number(head[1])||records.filter(r=>r.known).length!==Number(head[2])||new Set(records.map(r=>r.id)).size!==records.length)return fail("Rapport incomplet ou doublons détectés.");
+  const devices=records.map(r=>{
+    const item={id:r.id,known:r.known,rssi:r.rssi,subtype:r.subtype,status:"manual",draft:null};
+    if(r.known){item.status="known";return item}
+    if(r.privateKey){item.status="private-key";return item}
+    if(!r.platform||!r.started||r.invalid)return item;
+    const f=r.fields, type=/^"([a-z0-9_]+)"$/.exec(f.io_device_type??"")?.[1];
+    if(!type||IMPORT_CODES[type]!==r.typeCode||f.io_device_id!=='"'+r.id+'"'||f.io_subtype!==String(r.subtype)||!Object.hasOwn(f,"name"))return item;
+    const flags={};
+    for(const k of ["low_power","battery","invert_position","dimmable"]){if(Object.hasOwn(f,k)){if(f[k]!=="true")return item;flags[k]=true}}
+    if(r.power&&!flags.low_power)return item;
+    const originalName=decodeImportName(f.name),draft={id:r.id,platform:r.platform,type,subtype:r.subtype,name:originalName??"Appareil "+r.id,flags};
+    if(Object.hasOwn(f,"io_model"))draft.model=f.io_model;
+    if(!validDraft(draft))return item;
+    item.status="draft";item.draft=draft;item.needsName=originalName===null;return item;
+  });
+  return {devices,error:null,truncated};
+}
+export function generateDeviceYaml(drafts){
+  if(!Array.isArray(drafts)||drafts.length>24||drafts.some(d=>!validDraft(d))||new Set(drafts.map(d=>d.id)).size!==drafts.length||new Set(drafts.map(d=>normalizeName(d.name))).size!==drafts.length)return null;
+  const lines=[];
+  for(const platform of Object.keys(IMPORT_TYPES)){
+    const list=drafts.filter(d=>d.platform===platform);
+    if(!list.length)continue;
+    lines.push(platform+":");
+    for(const d of list){
+      lines.push("  - platform: home_io_control","    name: "+JSON.stringify(d.name),'    io_device_id: "'+d.id+'"','    io_device_type: "'+d.type+'"',"    io_subtype: "+d.subtype);
+      if(d.model)lines.push("    io_model: "+d.model);
+      for(const k of IMPORT_FLAGS[platform])if(d.flags[k])lines.push("    "+k+": true");
+    }
+  }
+  return lines.length?lines.join("\n")+"\n":"";
+}
+
 // No CDN, no cloud, no credentials stored in the browser by this application.
 const CSS = `
 :root{color-scheme:light dark;--bg:#edf2f7;--panel:#fff;--ink:#17263a;--sub:#516174;--line:#dbe4ed;--accent:#176c80;--ok:#0c7955;--warn:#946000;--soft:#e6f4f4}
@@ -75,6 +167,7 @@ const CSS = `
 .notice{color:var(--sub);font-size:13px;min-height:22px;margin-top:10px}.empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--sub);grid-column:1/-1}.hioc footer{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}.stale{opacity:.68}
 .hioc [hidden]{display:none!important}.nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}.nav button[aria-current="page"]{background:var(--accent);color:var(--panel)}.system-note{margin:12px 0 20px}.system-grid .tile strong{font-size:clamp(17px,2.4vw,25px)}
 .migration-step{margin:9px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}.migration-step.current{border-color:var(--accent)}.migration-step p{margin:7px 0 0}.migration-step label{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.migration-step input{margin-top:5px}.migration-info{border-left:3px solid var(--accent);padding:10px 12px;background:var(--panel);margin-bottom:16px}.migration-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.manager-input{width:100%;min-height:120px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:13px/1.5 monospace;resize:vertical}.manager-row{padding:12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--panel)}.manager-row input[type=text]{width:100%;padding:8px;margin:8px 0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit}.manager-row label{display:block}.manager-row p{margin:4px 0}.manager-error{color:var(--warn)}
 @media(max-width:550px){.hioc{padding:16px 12px}.summary{grid-template-columns:1fr 1fr}.summary .tile:last-child{grid-column:1/-1}.device{padding:13px}}
 `;
 const labels={cover:"Volet / store",light:"Éclairage",climate:"Chauffage",water_heater:"Chauffe-eau",switch:"Interrupteur",lock:"Serrure",fan:"Ventilation",valve:"Vanne",sensor:"Capteur",binary_sensor:"État",text_sensor:"Diagnostic"};
@@ -84,10 +177,10 @@ function mount(){
   const style=node("style");style.textContent=CSS;document.head.append(style);
   const root=node("main","hioc");
   // Static template only. All data from the device enters through textContent.
-  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="system">Système</button><button type="button" data-page="migration">Migration</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><section id="hioc-devices" class="cards"></section></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p></section><section id="hioc-migration-page" hidden><h2>Remplacer TaHoma</h2><p class="migration-info">Assistant de préparation et de contrôle manuel. Aucune clé à saisir, aucun journal lu et aucune commande radio déclenchée par cette page. Les étapes cochées ne prouvent pas la réussite matérielle. La progression n’est gardée que dans cette page ouverte.</p><div id="hioc-migration"></div></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
+  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="system">Système</button><button type="button" data-page="migration">Migration</button><button type="button" data-page="manager">Configuration</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><section id="hioc-devices" class="cards"></section></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p></section><section id="hioc-migration-page" hidden><h2>Remplacer TaHoma</h2><p class="migration-info">Assistant de préparation et de contrôle manuel. Aucune clé à saisir, aucun journal lu et aucune commande radio déclenchée par cette page. Les étapes cochées ne prouvent pas la réussite matérielle. La progression n’est gardée que dans cette page ouverte.</p><div id="hioc-migration"></div></section><section id="hioc-manager-page" hidden><h2>Configurer les équipements IO</h2><p class="migration-info">Importer uniquement le champ message du résultat Scan Paired Devices obtenu dans Home Assistant. Ne jamais coller les journaux ni les clés. Analyse locale, sans transmission ni stockage persistant. Volets, lumières et interrupteurs uniquement pour cette version.</p><label for="hioc-report">Rapport de découverte expurgé</label><textarea id="hioc-report" class="manager-input" autocomplete="off" spellcheck="false" maxlength="65536" placeholder="Roll-call: ..."></textarea><div class="controls"><button type="button" id="hioc-import">Analyser le rapport</button><button type="button" id="hioc-clear-manager">Effacer</button></div><p id="hioc-import-status" class="notice" role="status"></p><div id="hioc-drafts"></div><h3>Configuration YAML à vérifier</h3><p class="muted">N’ajoute rien automatiquement au firmware. Fusionner avec les sections existantes dans ESPHome, puis valider, compiler et installer. Ne jamais dupliquer un appareil ou une section YAML.</p><textarea id="hioc-export" class="manager-input" readonly spellcheck="false" aria-label="Configuration générée"></textarea><button type="button" id="hioc-select-export">Sélectionner le YAML</button></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
   document.body.replaceChildren(root);
   const $=id=>root.querySelector("#hioc-"+id);
-  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview",migration=0;const pending=new Set();
+  const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview",migration=0;let imported=[];const pending=new Set();
   const notice=t=>{$("notice").textContent=t};
   function active(){return connected&&Date.now()-lastEvent<35000}
   function schedule(){if(scheduled===null)scheduled=setTimeout(()=>{scheduled=null;render()},180)}
@@ -143,14 +236,40 @@ function mount(){
       b.addEventListener("click",()=>{migration=migrationTransition(migration,action);renderMigration()});actions.append(b);
     }content.append(actions);area.replaceChildren(content);
   }
+  function updateExport(){
+    const drafts=imported.filter(r=>r.selected&&r.draft).map(r=>r.draft);
+    const yaml=generateDeviceYaml(drafts);
+    $("export").value=yaml??"";
+    $("select-export").disabled=!yaml;
+    $("import-status").textContent=yaml===null?"Vérifier les noms : noms invalides ou doublons.":drafts.length+" équipement(s) sélectionné(s). Vérifier avant installation.";
+  }
+  function renderDrafts(){
+    const f=document.createDocumentFragment();
+    for(const r of imported){
+      const item=node("article","manager-row");
+      item.append(node("h3","",r.id),node("p","muted","Sous-type "+r.subtype+" · Signal IO "+(r.rssi===null?"non mesuré":r.rssi+" dBm")));
+      if(!r.draft){
+        item.append(node("p","muted",r.status==="known"?"Déjà configuré — ne pas ajouter une seconde fois.":r.status==="private-key"?"Clé propre à cet équipement — traitement privé manuel nécessaire.":"Configuration manuelle nécessaire (type ou options non pris en charge)."));
+      }else{
+        const check=node("input");check.type="checkbox";check.checked=r.selected;
+        const label=node("label");label.append(check,node("span",""," Inclure cet équipement ("+r.draft.platform+")"));
+        const name=node("input");name.type="text";name.maxLength=80;name.value=r.draft.name;name.autocomplete="off";name.setAttribute("aria-label","Nom pour "+r.id);
+        if(r.needsName)item.append(node("p","muted","Nom proposé générique : choisir un nom explicite."));
+        item.append(node("p","muted",r.draft.type),label,name);
+        check.addEventListener("change",()=>{r.selected=check.checked;updateExport()});
+        name.addEventListener("input",()=>{r.draft.name=name.value;updateExport()});
+      }f.append(item);
+    }
+    $("drafts").replaceChildren(f);updateExport();
+  }
   function showPage(){
     for(const b of root.querySelectorAll("nav button[data-page]")){
       if(b.dataset.page===page)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
     }
-    $("summary").hidden=page!=="overview";$("toolbar").hidden=page==="system"||page==="migration";
+    $("summary").hidden=page!=="overview";$("toolbar").hidden=page==="system"||page==="migration"||page==="manager";
     $("equipment-page").hidden=page!=="overview"&&page!=="equipment";
     $("diagnostics-page").hidden=page!=="overview"&&page!=="diagnostics";
-    $("system-page").hidden=page!=="system";$("migration-page").hidden=page!=="migration";
+    $("system-page").hidden=page!=="system";$("migration-page").hidden=page!=="migration";$("manager-page").hidden=page!=="manager";
   }
   function render(){
     const online=active();$("status").textContent=online?"Connecté en local":"Déconnecté / données en attente";$("status").classList.toggle("online",online);
@@ -180,6 +299,17 @@ function mount(){
     source.onerror=()=>{if(es!==source)return;connected=false;notice("Flux interrompu. Reconnexion automatique en cours ; les états affichés peuvent être périmés.");schedule()}
   }
   for(const b of root.querySelectorAll("nav button[data-page]"))b.addEventListener("click",()=>{page=b.dataset.page;if(page==="migration")renderMigration();render()});
+  $("import").addEventListener("click",()=>{
+    const result=parseScanReport($("report").value);
+    $("report").value="";
+    imported=result.devices.map(r=>({...r,selected:false}));
+    renderDrafts();
+    if(result.error)$("import-status").textContent=result.error;
+    else $("import-status").textContent=imported.length+" réponse(s) dans le rapport. "+(result.truncated?"Rapport tronqué : compléter l’inventaire par un autre scan. ":"")+"Sélectionner les nouveaux appareils à intégrer.";
+  });
+  $("clear-manager").addEventListener("click",()=>{$("report").value="";imported=[];renderDrafts()});
+  $("select-export").addEventListener("click",()=>{$("export").focus();$("export").select()});
+  $("select-export").disabled=true;
   $("search").addEventListener("input",schedule);$("reconnect").addEventListener("click",connect);window.addEventListener("pagehide",()=>{es?.close()});window.addEventListener("pageshow",e=>{if(e.persisted)connect()});
   setInterval(()=>{if(!active()&&connected){connected=false;notice("Flux sans réponse. Reconnexion…");connect()}else schedule()},10000);
   render();connect()

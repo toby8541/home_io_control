@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.5 — développement] — 2026-12-15
+
+- Nouvelle page Configuration : import manuel du message expurgé Scan Paired Devices, distinction des appareils connus/nouveaux, affichage RSSI et sous-type, sélection et renommage avant export YAML.
+- Génération groupée des volets, éclairages et interrupteurs avec conservation des options actives reconnues et refus des blocs ambigus, doublons et données sensibles potentielles.
+- Pas de commande radio, de modification de fichiers, d'import de secrets ou de création dynamique d'entités. Validation ESPHome et reflash nécessaires.
+- Tests Node de l'import/export et des exclusions. Les deux workflows rc.4 ont réussi, y compris les deux profils et les tests de secrets. Validation physique toujours requise.
+
 ## [1.0.0-rc.4 — développement] — 2026-12-15
 
 - Assistant de migration manuel en sept étapes dans l'interface, aucune saisie de clé et aucune extraction déclenchée par le navigateur.

@@ -36,6 +36,8 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 
 - Page Migration : checklist manuelle, sans saisie de clé ni appel radio, sans persistance des confirmations. Voir [le guide](migration-tahoma.md).
 
+- Page Configuration : import manuel du message expurgé Scan Paired Devices, sélection/renommage des nouveaux appareils compatibles et brouillon YAML groupé. Voir [gestionnaire d'équipements](gestionnaire-equipements.md).
+
 ## Sécurité et limites
 
 HTTP local, non chiffré : Digest protège le mot de passe contre l'envoi en clair mais pas les données elles-mêmes. Ne jamais publier le port 80 sur Internet, ni via tunnel/reverse proxy public. Utiliser uniquement un réseau de confiance, limiter les accès au niveau du réseau. L'authentification web n'est pas une séparation de rôles ; le serveur ESPHome expose aussi son API pour les entités, même si ce tableau de bord masque certains contrôles. Désactiver les fonctions d'appairage et de récupération après migration. Pas de logs dans le web, pas d'OTA web ; conserver API chiffrée et OTA native protégée. Ne jamais partager de secrets.
