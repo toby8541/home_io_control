@@ -427,9 +427,9 @@ function mount(){
     }
     if(category(e)==="equipment"&&p.domain==="cover"){
       const metadata=coverMetadata(e,all);
-      const v=validatedMovement(metadata)&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)?explicitPosition(e):null;
+      const v=online&&validatedMovement(metadata)&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)?explicitPosition(e):null;
       if(v!==null){const bar=node("div","bar"),fill=node("span");fill.style.width=v+"%";bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","Position publiée");bar.setAttribute("aria-valuenow",String(v));bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.append(fill);box.append(bar)}
-      if(validatedMovement(metadata))box.append(node("p","muted",translateState(e.current_operation??e.state)));
+      if(online&&validatedMovement(metadata))box.append(node("p","muted",translateState(e.current_operation??e.state)));
       const controls=node("div","controls");
       for(const [action,label] of [["open","Ouvrir"],["stop","Arrêter"],["close","Fermer"]]){
         // Stop is always available on a connected card, including during a batch.
@@ -690,7 +690,7 @@ function mount(){
   function observeEvidence(markerId){
     const now=performance.now();
     const relevant=commandLog.filter(r=>r.epoch===connectionEpoch&&now<r.until&&r.baseline);
-    if(!relevant.length)return;
+    if(!active()||!relevant.length)return;
     const all=[...entities.values()];
     for(const r of relevant){
       const entity=entities.get(r.id);
@@ -763,9 +763,9 @@ function mount(){
   function connect(){
     if(es)es.close();connectionEpoch++;if(batch)batch.cancelled=true;selectedCovers.clear();authorizedPower.clear();positionDrafts.clear();connected=false;lastEvent=0;uptime=null;notice("Connexion au flux local…");schedule();
     const source=new EventSource("/events");es=source;
-    source.onopen=()=>{if(es!==source)return;connectionEpoch++;if(batch)batch.cancelled=true;entities.clear();selectedCovers.clear();authorizedPower.clear();positionDrafts.clear();connected=true;lastEvent=performance.now();notice("Flux local connecté. Les états arrivent progressivement.");schedule()};
+    source.onopen=()=>{if(es!==source)return;connectionEpoch++;if(batch)batch.cancelled=true;entities.clear();selectedCovers.clear();authorizedPower.clear();positionDrafts.clear();uptime=null;uptimeAt=0;connected=true;lastEvent=performance.now();notice("Flux local connecté. Les états arrivent progressivement.");schedule()};
     source.addEventListener("ping",event=>{if(es!==source)return;lastEvent=performance.now();try{const p=JSON.parse(event.data);if(Number.isFinite(p.uptime)&&p.uptime>=0){uptime=p.uptime;uptimeAt=performance.now()}}catch{}schedule()});
-    source.addEventListener("state",event=>{if(es!==source)return;lastEvent=performance.now();try{const e=JSON.parse(event.data);const next=mergeState(entities.get(e.id),e);if(next){entities.set(e.id,next);observeEvidence(e.id)}pruneGroupSelection()}catch{}schedule()});
+    source.addEventListener("state",event=>{if(es!==source)return;lastEvent=performance.now();try{const e=JSON.parse(event.data);const previous=entities.get(e.id),next=mergeState(previous,e);if(next&&JSON.stringify(previous)!==JSON.stringify(next)){entities.set(e.id,next);observeEvidence(e.id);pruneGroupSelection()}}catch{}schedule()});
     source.onerror=()=>{if(es!==source)return;connectionEpoch++;if(batch)batch.cancelled=true;connected=false;selectedCovers.clear();authorizedPower.clear();positionDrafts.clear();notice("Flux interrompu. Reconnexion automatique en cours ; les états affichés peuvent être périmés.");schedule()}
   }
   for(const b of root.querySelectorAll("nav button[data-page]"))b.addEventListener("click",()=>{page=b.dataset.page;if(page==="migration")renderMigration();render()});
