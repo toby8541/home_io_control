@@ -46,6 +46,45 @@ class IOHomeCompanionTextSensor : public text_sensor::TextSensor, public Compone
   [[nodiscard]] float get_setup_priority() const override { return setup_priority::DATA; }
 };
 
+/// Read-only classification of a configured two-way cover for the local web UI.
+/// This is configuration metadata with a registry/contact consistency check, NOT a proof
+/// of the physical product identity. It sends no radio commands and never publishes keys.
+class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
+ public:
+  void set_declared_kind(const std::string &kind, uint16_t type, uint8_t subtype) {
+    this->declared_kind_ = kind;
+    this->declared_type_ = type;
+    this->declared_subtype_ = subtype;
+  }
+
+  void setup() override {
+    this->publish_kind_("pending");
+    this->register_companion_binding_([this](const IoDevice &dev) {
+      if (dev.last_seen_ms == 0) {
+        this->publish_kind_("pending");
+      } else if (static_cast<uint16_t>(dev.type) != this->declared_type_ || dev.subtype != this->declared_subtype_) {
+        this->publish_kind_("conflict");
+      } else {
+        this->publish_kind_("seen");
+      }
+    });
+  }
+
+ protected:
+  void publish_kind_(const char *status) {
+    const std::string value = this->declared_kind_ + ":" + status;
+    if (value != this->last_metadata_) {
+      this->last_metadata_ = value;
+      this->publish_state(value);
+    }
+  }
+
+  std::string declared_kind_;
+  std::string last_metadata_;
+  uint16_t declared_type_{0};
+  uint8_t declared_subtype_{0};
+};
+
 /// @brief Shared base for the companions that publish one cumulative `uint16_t` counter held on
 /// IoDevice.
 ///
