@@ -33,3 +33,7 @@ Le retour arrière est une procédure manuelle, pas un bouton de restauration au
 ## Maintenance amont
 
 Suivre [la procédure de fusion reproductible](synchronisation-amont.md). Une évolution radio doit être intégrée en conservant l'historique, puis revue et testée avant de modifier la référence épinglée. Aucun firmware ne se met à jour automatiquement, aucune requête Internet ne part du module web.
+
+## rc.10
+
+Les profils épinglent désormais le commit de classification des covers `25078cb72969767641f1ddcb4ff46e786a97d84a` (base protocolaire amont inchangée). Le numéro déclaré est rc.10. Utiliser ensemble profils, interface et composant de la même candidate.

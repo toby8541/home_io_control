@@ -19,7 +19,7 @@ starter = (examples / filename).read_text(encoding="utf-8")
 old = """  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: cc84f234e10e846d2aacab5fe17483a72e1f71ea"""
+      ref: 25078cb72969767641f1ddcb4ff46e786a97d84a"""
 new = """  - source:
       type: local
       path: components"""
@@ -33,6 +33,13 @@ cover:
     io_device_id: "FEEB1E"
     io_device_type: "roller_shutter"
     io_subtype: 0
+
+  - platform: home_io_control
+    name: "CI Test Gate"
+    io_device_id: "FEEB22"
+    io_device_type: "gate_opener"
+    io_subtype: 58
+    optimistic_state: false
 
 light:
   - platform: home_io_control

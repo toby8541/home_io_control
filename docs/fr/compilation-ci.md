@@ -42,3 +42,7 @@ Les tests Node couvrent également l'association des compagnons radio, les confl
 ## rc.9
 
 Les tests Node vérifient les chemins de commande et la sélection groupée ; les deux profils compilent désormais un volet, une lumière et un interrupteur fictifs. La CI ne teste ni les interactions DOM réelles ni les mouvements radio.
+
+## rc.10
+
+Les fixtures incluent un portail gate_opener sous-type 58. Le composant génère les compagnons de classification ; les tests Node couvrent les refus de groupement et la revalidation avant envoi. Pas d'essai matériel ni navigateur dans la CI à ce stade.

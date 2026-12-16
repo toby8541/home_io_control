@@ -5,8 +5,8 @@ Mise à jour : 2026-12-16. Objectif : remplacer TaHoma sur les équipements IO c
 | Version | Objectif | État |
 |---|---|---|
 | 1.0.0-rc.1 à rc.8 | Fondation, web, moteur radio, migration, gestionnaire, sauvegarde, mises à jour, diagnostics | CI réussie, essais matériels à faire |
-| 1.0.0-rc.9 | Pilotage local avancé | Développé, résultats CI à vérifier |
-| 1.0.0-rc.10 | Portails : interface distincte et exclusion stricte des groupes de volets | Planifié, prioritaire |
+| 1.0.0-rc.9 | Pilotage local avancé | CI réussie, essais matériels à faire |
+| 1.0.0-rc.10 | Portails : interface distincte et exclusion stricte des groupes de volets | Développé, CI et validation physique à vérifier |
 | 1.0.0-rc.11 | Écran OLED Heltec V3 | Planifié |
 | 1.0.0-rc.12 | Assistant d'installation simplifié et préparation de la validation | Planifié |
 | 1.0.0 | Version stable | Conditionnée aux essais réels, dont Axovia 3S io |

@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.10 — développement] — 2026-12-16
+
+- Page Portails et accès, sans curseur, commandes individuelles et diagnostics réellement publiés. Axovia 3S io à valider ; ouverture piétonne et éclairage dédié non activés.
+- Compagnon de classification issu du YAML avec cohérence du registre et premier contact ; aucun changement de protocole ou de trafic radio. Exclusion par défaut des groupes sauf volet roulant sous-type 0, classe shutter, metadata seen, association unique et cohérente, et confirmation du propriétaire.
+- Vérification à chaque sélection et envoi, annulation de la suite si perte d'éligibilité, tests Node et fixture de compilation avec portail. Les deux workflows rc.9 ont réussi.
+- CI rc.10, navigateur et validation matérielle restent requis ; pas de garantie contre une déclaration YAML physiquement erronée ni de restriction de l'API native.
+
 ## [1.0.0-rc.9 — développement] — 2026-12-16
 
 - Réglage de position explicite des volets compatibles, commande Allumer/Éteindre avec autorisation de session des charges ordinaires, groupe temporaire de volets sélectionnés.

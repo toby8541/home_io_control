@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -145,11 +145,12 @@ test("radio : distinguer authentification et protections, ne pas inventer d'éta
 
 test("pilotage : position explicite et bornes de l'API",()=>{
  const e={id:"cover/Salon/Volet Nord",position:0.35,value:0.35};
+ const metadata={type:"roller_shutter",subtype:0,klass:"shutter",status:"seen"};
  assert.equal(explicitPosition(e),35);
- assert.equal(localCommandPath(e,"position",45),"/cover/Salon/Volet%20Nord/set?position=0.45");
- assert.equal(localCommandPath(e,"position",100),"/cover/Salon/Volet%20Nord/set?position=1");
- assert.equal(localCommandPath(e,"position",0),"/cover/Salon/Volet%20Nord/set?position=0");
- for(const bad of [-1,101,NaN,20.5,"50",null])assert.equal(localCommandPath(e,"position",bad),null);
+ assert.equal(localCommandPath(e,"position",45,false,metadata),"/cover/Salon/Volet%20Nord/set?position=0.45");
+ assert.equal(localCommandPath(e,"position",100,false,metadata),"/cover/Salon/Volet%20Nord/set?position=1");
+ assert.equal(localCommandPath(e,"position",0,false,metadata),"/cover/Salon/Volet%20Nord/set?position=0");
+ for(const bad of [-1,101,NaN,20.5,"50",null])assert.equal(localCommandPath(e,"position",bad,false,metadata),null);
  assert.equal(explicitPosition({id:"cover/Portail",value:1}),null);
  assert.equal(localCommandPath({id:"cover/Portail",value:1},"position",50),null);
  assert.equal(localCommandPath({id:"cover/x",position:"0.5"},"position",50),null);
@@ -164,10 +165,62 @@ test("pilotage : autorisation explicite, refus des autres domaines et actions",(
  assert.equal(localCommandPath(s,"toggle",undefined,true),null);
  assert.equal(localCommandPath(s,"position",50,true),null);
 });
-test("pilotage groupé : sélection exacte et exclusion des autres domaines",()=>{
- const a={id:"cover/Salon"},b={id:"cover/Cuisine"},l={id:"light/Lampe"};
- assert.deepEqual(groupCoverTargets([a,b,l],new Set([a.id,l.id])),[a]);
- assert.deepEqual(groupCoverTargets([a,a,b],new Set([a.id,b.id])),[b]);
- assert.deepEqual(groupCoverTargets([a,b],new Set(["cover/Inconnu"])),[]);
- assert.deepEqual(groupCoverTargets([a,b],[]),[]);
+
+const mkCover=(id,type,subtype,klass,status="seen")=>{
+ const cover={id,position:0.5,state:"OPEN"};
+ const value="hioc-cover-v1:"+type+":"+subtype+":"+klass+":"+status;
+ return [cover,{id:coverKindMarkerId(cover),value,state:value}];
+};
+test("groupes : seule une identité de volet roulant explicitement typée et vue est admissible",()=>{
+ const [a,ma]=mkCover("cover/Salon","roller_shutter",0,"shutter");
+ const [b,mb]=mkCover("cover/Volet Cuisine","gate_opener",58,"gate");
+ const [g,mg]=mkCover("cover/Garage","garage_opener",58,"garage");
+ const [w,mw]=mkCover("cover/Fenêtre","window_opener",0,"window");
+ const [s,ms]=mkCover("cover/Volet 58","roller_shutter",58,"shutter");
+ const [pending,mp]=mkCover("cover/Volet en attente","roller_shutter",0,"shutter","pending");
+ const [conflict,mc]=mkCover("cover/Volet incohérent","roller_shutter",0,"shutter","conflict");
+ const [fake,mf]=mkCover("cover/Faux volet","gate_opener",58,"shutter");
+ const unknown={id:"cover/Volet inconnu",position:0.5},l={id:"light/Lampe"};
+ const all=[a,ma,b,mb,g,mg,w,mw,s,ms,pending,mp,conflict,mc,fake,mf,unknown,l];
+ const selected=new Set([a,b,g,w,s,pending,conflict,fake,unknown,l].map(x=>x.id));
+ assert.deepEqual(groupCoverTargets(all,selected),[a]);
+ assert.equal(groupCommandPath(a,"close",all,selected),"/cover/Salon/close");
+ for(const e of [b,g,w,s,pending,conflict,fake,unknown,l])assert.equal(groupCommandPath(e,"close",all,selected),null);
+ assert.equal(groupCommandPath(a,"close",[a],selected),null);
+ assert.equal(groupCommandPath(a,"close",all,new Set()),null);
+ assert.equal(groupCommandPath(a,"stop",all,selected),null);
+ assert.equal(isAccessCover(b,all),true);
+ assert.equal(isAccessCover(g,all),true);
+ assert.equal(isAccessCover(w,all),true);
+ assert.equal(isAccessCover(a,all),false);
+});
+test("groupes : identité exacte, ambiguïté, perte de métadonnée et revalidation au dernier envoi",()=>{
+ const [a,ma]=mkCover("cover/Salon/Volet","roller_shutter",0,"shutter");
+ const [b,mb]=mkCover("cover/Cuisine/Volet","gate_opener",58,"gate");
+ const selected=new Set([a.id,b.id]);
+ assert.equal(groupEligible(a,[a,ma,b,mb]),true);
+ assert.equal(groupEligible(a,[a,mb]),false);
+ assert.equal(groupEligible(a,[a,ma,ma]),false);
+ assert.equal(groupEligible(a,[a,a,ma]),false);
+ assert.equal(groupEligible({...a,device_class:"gate"},[{...a,device_class:"gate"},ma]),false);
+ assert.equal(groupEligible(a,[a,{...ma,state:"hioc-cover-v1:gate_opener:58:gate:seen"}]),false);
+ assert.equal(groupCommandPath(a,"open",[a,ma],selected),"/cover/Salon/Volet/open");
+ const updated={...ma,value:"hioc-cover-v1:roller_shutter:0:shutter:conflict",state:"hioc-cover-v1:roller_shutter:0:shutter:conflict"};
+ assert.equal(groupCommandPath(a,"open",[a,updated],selected),null);
+ assert.equal(groupCommandPath(a,"open",[a],selected),null);
+});
+test("accès : aucune position ni état physique inventé",()=>{
+ const [g,mg]=mkCover("cover/Portail Axovia","gate_opener",58,"gate");
+ const m=coverMetadata(g,[g,mg]);
+ assert.equal(localCommandPath(g,"position",50,false,m),null);
+ assert.equal(localCommandPath(g,"open",undefined,false,m),"/cover/Portail%20Axovia/open");
+ assert.equal(localCommandPath(g,"stop",undefined,false,m),"/cover/Portail%20Axovia/stop");
+ assert.equal(accessState(g,true,m),"Non fermé (état publié)");
+ assert.equal(accessState({...g,state:"CLOSED"},true,m),"Fermé (état publié)");
+ assert.equal(accessState({...g,current_operation:"OPENING"},true,m),"Ouverture (état publié)");
+ assert.equal(accessState({...g,assumed_state:true},true,m),"État non confirmé");
+ assert.equal(accessState(g,false,m),"État non confirmé");
+ assert.equal(accessState(g,true,{...m,status:"pending"}),"État non confirmé");
+ assert.equal(accessState({...g,state:"UNKNOWN"},true,m),"État inconnu");
+ assert.equal(localCommandPath(g,"open",undefined,false,{...m,status:"conflict"}),null);
 });

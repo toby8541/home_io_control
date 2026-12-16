@@ -42,6 +42,8 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 
 - Pilotage rc.9 : curseur de position explicite, commandes on/off après autorisation de session, groupe temporaire de volets avec envoi séquentiel. Voir [pilotage local](pilotage-local.md) pour les limites et précautions.
 
+- Page Portails et accès rc.10 : commandes individuelles, métadonnées générées par le composant, pas de pourcentage ni groupe. Voir [portails](portails.md).
+
 ## Sécurité et limites
 
 HTTP local, non chiffré : Digest protège le mot de passe contre l'envoi en clair mais pas les données elles-mêmes. Ne jamais publier le port 80 sur Internet, ni via tunnel/reverse proxy public. Utiliser uniquement un réseau de confiance, limiter les accès au niveau du réseau. L'authentification web n'est pas une séparation de rôles ; le serveur ESPHome expose aussi son API pour les entités, même si ce tableau de bord masque certains contrôles. Désactiver les fonctions d'appairage et de récupération après migration. Pas de logs dans le web, pas d'OTA web ; conserver API chiffrée et OTA native protégée. Ne jamais partager de secrets.
