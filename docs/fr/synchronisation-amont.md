@@ -39,3 +39,5 @@ Ne pas forcer une mise à jour et ne pas fusionner vers stable sans revue, compi
 ## Objectif fonctionnel
 
 Remplacer TaHoma pour tous les appareils IO compatibles du propriétaire : inventaire, migration de l'identité, vérification des commandes et retours, sauvegarde protégée, essais sans Internet et sans TaHoma. Les appareils RTS ou incompatibles nécessitent une autre solution. Ne pas supprimer la passerelle d'origine avant validation complète.
+
+Pour les versions rc.7 et suivantes, voir [le guide de mises à jour](mises-a-jour.md). Après une fusion radio revue, actualiser la référence radio épinglée dans les deux profils, le manifeste release-info.json et la fixture CI de façon cohérente ; conserver les versions précédentes et vérifier les résultats avant installation.

@@ -1,6 +1,6 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.6 (15 décembre 2026). Non validée sur matériel.**
+**Version candidate : v1.0.0-rc.7 (16 décembre 2026). Non validée sur matériel.**
 
 Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
 
@@ -15,6 +15,7 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 - [Assistant de migration TaHoma et profils sécurisés](docs/fr/migration-tahoma.md)
 - [Gestionnaire d'équipements et génération YAML](docs/fr/gestionnaire-equipements.md)
 - [Sauvegarde chiffrée et restauration locale](docs/fr/sauvegarde-restauration.md)
+- [Versions, mises à jour et retour arrière](docs/fr/mises-a-jour.md)
 - [Synchronisation amont](docs/fr/synchronisation-amont.md)
 - [Historique de notre fork](CHANGELOG.md)
 - [Documentation originale](README.md)

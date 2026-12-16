@@ -1,4 +1,4 @@
-# Home IO Control — profil quotidien, v1.0.0-rc.4
+# Home IO Control — profil quotidien, v1.0.0-rc.7
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
@@ -6,9 +6,15 @@
 # Pour une installation existante, récupérer ensuite l'identité de la passerelle.
 # Après migration et validation, copier les deux fichiers io-web-dashboard.* à côté de ce YAML.
 # Ne jamais activer la récupération ou l'appairage en même temps que ce serveur HTTP.
+substitutions:
+  hioc_release: "1.0.0-rc.7"
+
 esphome:
   name: io-homecontrol
   friendly_name: Home IO Control
+  project:
+    name: toby8541.home_io_control
+    version: "${hioc_release}"
 
 esp32:
   variant: esp32s3
@@ -61,3 +67,11 @@ home_io_control:
 
 packages:
   hioc_web: !include io-web-dashboard.yaml
+
+# Identifiant déclaré à la compilation ; pas une attestation cryptographique.
+text_sensor:
+  - platform: template
+    name: "Passerelle version HIOC"
+    entity_category: diagnostic
+    lambda: 'return std::string("${hioc_release}");'
+    update_interval: 30s

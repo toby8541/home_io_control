@@ -2,6 +2,14 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.7 — développement] — 2026-12-16
+
+- Version déclarée HIOC dans les deux profils ESPHome et dans la page Système, distincte de la version ESPHome et du module web.
+- Manifeste de versions candidates et outil de comparaison hors ligne par défaut ; vérification GitHub HTTPS facultative sur ordinateur, aucun envoi de secrets, aucune mise à jour automatique.
+- Guide de mise à jour OTA native et retour arrière manuel, sauvegarde préalable et révisions Git épinglées.
+- Tests de classement des versions, validation du manifeste, cohérence des profils et simulation de la requête HTTPS. Les deux workflows rc.6 ont réussi.
+- Base radio rc.3 inchangée. CI rc.7 et essais matériels nécessaires ; aucune publication stable.
+
 ## [1.0.0-rc.6 — développement] — 2026-12-15
 
 - Outil local de sauvegarde/restauration de fichiers sélectionnés, format versionné .hioc, AES-256-GCM et scrypt, phrase secrète saisie sans écho.

@@ -30,3 +30,7 @@ La CI compile les profils `migration` (sans serveur web) et `daily` (avec interf
 ## rc.6
 
 Le job backup-restore installe la bibliothèque cryptography et exécute les tests de l'archive chiffrée, de la restauration et des refus de sécurité sur données fictives. Reproduction : `python -m pip install -r scripts/requirements-io-backup.txt` puis `python tests/web/test_io_backup.py`. Ne pas utiliser une véritable sauvegarde en CI.
+
+## rc.7
+
+Le job release-metadata vérifie le manifeste, l'ordre des versions candidates, la cohérence des profils et une requête HTTPS simulée sans accès réseau. Reproduction : `python tests/web/test_check_io_updates.py`. Les deux profils continuent d'être compilés séparément. La CI n'atteste pas l'intégrité d'un appareil ni le retour arrière réel.
