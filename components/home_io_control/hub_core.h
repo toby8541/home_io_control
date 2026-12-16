@@ -263,6 +263,11 @@ class IOHomeControlComponent : public Component,
   /// @brief Get the underlying radio driver (for diagnostics and test tooling).
   [[nodiscard]] RadioDriver *get_radio() const { return this->radio_; }
 
+  /// Read-only status for the optional local display; no polling or radio traffic.
+  [[nodiscard]] bool display_radio_initialized() const { return this->initialized_; }
+  /// Unique records in the current hub registry, including devices added by pairing this boot.
+  [[nodiscard]] size_t display_registered_count() const { return this->registry_.size(); }
+
   // --- YAML configuration setters (called by generated code) ---
   /// Set the radio reset pin.
   void set_rst_pin(InternalGPIOPin *pin) { this->rst_pin_ = pin; }
