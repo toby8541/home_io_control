@@ -16,6 +16,9 @@ from esphome.const import CONF_ID
 from . import home_io_control_ns
 from .platform_common import (
     create_companion_sensors,
+    create_web_load_kind,
+    inject_web_load_id,
+    CONF_WEB_LOAD_VERIFIED,
     inject_companion_sensor_ids,
     platform_schema_extension,
     validate_device_model,
@@ -30,6 +33,7 @@ IOHomeSwitch = home_io_control_ns.class_("IOHomeSwitch", switch.Switch, cg.Compo
 
 
 def _inject_companion_ids(config):
+    inject_web_load_id(config, CONF_ID, "on_off_switch")
     return inject_companion_sensor_ids(config, CONF_ID)
 
 
@@ -38,6 +42,7 @@ CONFIG_SCHEMA = cv.All(
     # before it should be surfaced in the YAML schema.
     switch.switch_schema(IOHomeSwitch)
     .extend(platform_schema_extension())
+    .extend({cv.Optional(CONF_WEB_LOAD_VERIFIED, default=False): cv.boolean})
     .extend(cv.COMPONENT_SCHEMA),
     validate_device_model,
     warn_if_experimental_kind,
@@ -54,4 +59,5 @@ async def to_code(config):
     # The runtime entity stays small: Python codegen only wires it to the shared controller and
     # provides the validated IO-Homecontrol device ID.
     await wire_device_binding(var, parent, config)
+    await create_web_load_kind(config, parent)
     await create_companion_sensors(config, parent)

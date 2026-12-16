@@ -57,22 +57,35 @@ class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
     this->declared_subtype_ = subtype;
   }
 
+  void set_cover_observation(bool enabled) { this->cover_observation_ = enabled; }
+
   void setup() override {
-    this->publish_kind_("pending");
+    this->publish_kind_("pending", "unknown");
     this->register_companion_binding_([this](const IoDevice &dev) {
       if (dev.last_seen_ms == 0) {
-        this->publish_kind_("pending");
+        this->publish_kind_("pending", "unknown");
       } else if (static_cast<uint16_t>(dev.type) != this->declared_type_ || dev.subtype != this->declared_subtype_) {
-        this->publish_kind_("conflict");
+        this->publish_kind_("conflict", "unknown");
       } else {
-        this->publish_kind_("seen");
+        const char *observation = "unknown";
+        if (this->cover_observation_) {
+          if (!dev.is_stopped) {
+            observation = "moving";
+          } else if (dev.position >= 0.0F && dev.position <= 100.0F) {
+            const bool invert = dev.invert_override.value_or(dev.inverted);
+            const float closed = invert ? 0.0F : 100.0F;
+            observation = dev.position == closed ? "closed" : "not_closed";
+          }
+        }
+        this->publish_kind_("seen", observation);
       }
     });
   }
 
  protected:
-  void publish_kind_(const char *status) {
-    const std::string value = this->declared_kind_ + ":" + status;
+  void publish_kind_(const char *status, const char *observation) {
+    const std::string value = this->declared_kind_ + ":" + status +
+        (this->cover_observation_ ? std::string(":") + observation : std::string());
     if (value != this->last_metadata_) {
       this->last_metadata_ = value;
       this->publish_state(value);
@@ -83,6 +96,7 @@ class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
   std::string last_metadata_;
   uint16_t declared_type_{0};
   uint8_t declared_subtype_{0};
+  bool cover_observation_{false};
 };
 
 /// @brief Shared base for the companions that publish one cumulative `uint16_t` counter held on

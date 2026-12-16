@@ -19,6 +19,9 @@ from .hub_validators import INSTANT_LIGHT_TRANSITION
 from .platform_common import (
     LIGHT_PLATFORM,
     create_companion_sensors,
+    create_web_load_kind,
+    inject_web_load_id,
+    CONF_WEB_LOAD_VERIFIED,
     inject_companion_sensor_ids,
     platform_schema_extension,
     validate_optional_keys,
@@ -38,6 +41,7 @@ IOHomeLight = home_io_control_ns.class_("IOHomeLight", light.LightOutput, cg.Com
 
 def _inject_companion_ids(config):
     # Light reads its entity ID from CONF_OUTPUT_ID rather than CONF_ID.
+    inject_web_load_id(config, CONF_OUTPUT_ID, "light")
     return inject_companion_sensor_ids(config, CONF_OUTPUT_ID)
 
 
@@ -48,6 +52,7 @@ def light_schema(light_type):
         light.light_schema(IOHomeLight, light_type)
         .extend(platform_schema_extension())
         .extend({cv.Optional(CONF_DIMMABLE, default=False): cv.boolean})
+        .extend({cv.Optional(CONF_WEB_LOAD_VERIFIED, default=False): cv.boolean})
         .extend(cv.COMPONENT_SCHEMA)
     )
     if light_type == light.LightType.BRIGHTNESS_ONLY:
@@ -85,4 +90,5 @@ async def to_code(config):
 
     parent = await cg.get_variable(config[CONF_HOME_IO_CONTROL_ID])
     await wire_device_binding(var, parent, config)
+    await create_web_load_kind(config, parent)
     await create_companion_sensors(config, parent)

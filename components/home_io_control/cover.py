@@ -68,6 +68,7 @@ CONF_BATTERY = "battery"
 CONF_AUTOMATION_LOCK = "automation_lock"
 CONF_AUTOMATION_LOCK_SENSOR_ID = "_automation_lock_sensor_id"
 CONF_WEB_COVER_KIND_ID = "_web_cover_kind_id"
+CONF_WEB_GROUP_VERIFIED = "web_group_verified"
 
 # Internal config keys for the cover-only companion button IDs (injected by post-validator).
 CONF_FAVORITE_BUTTON_ID = "_favorite_button_id"
@@ -189,6 +190,16 @@ COVER_COMPANIONS = (
 )
 
 
+def _validate_web_group(config):
+    if config.get(CONF_WEB_GROUP_VERIFIED, False):
+        if (not _wants_web_cover_kind(config)
+                or device_type_name(config[CONF_DEVICE_TYPE]) != "roller_shutter"
+                or config[CONF_SUBTYPE] != 0
+                or config.get(CONF_DEVICE_CLASS) != "shutter"):
+            raise cv.Invalid("web_group_verified requires an explicitly identified roller_shutter subtype 0, class shutter")
+    return config
+
+
 def _inject_companion_ids(config):
     """Declare the cover companion entity IDs during schema validation for StaticVector sizing.
 
@@ -232,9 +243,11 @@ CONFIG_SCHEMA = cv.All(
     .extend({cv.Optional(CONF_BATTERY): cv.boolean})
     .extend({cv.Optional(CONF_AUTOMATION_LOCK): cv.boolean})
     .extend({cv.Optional(CONF_OPTIMISTIC_STATE, default=True): cv.boolean})
+    .extend({cv.Optional(CONF_WEB_GROUP_VERIFIED, default=False): cv.boolean})
     .extend(cv.COMPONENT_SCHEMA),
     validate_device_model,
     _default_device_class,
+    _validate_web_group,
     functools.partial(validate_optional_keys, platform=COVER_PLATFORM),
     deprecated_key(CONF_SILENT, _silent_replacement),
     warn_if_experimental_kind,
@@ -349,9 +362,11 @@ async def to_code(config):
             name=companion_entity_name(config, "HIOC Cover Kind"),
             overrides={CONF_DISABLED_BY_DEFAULT: False},
         )
+        group = "group" if config[CONF_WEB_GROUP_VERIFIED] else "solo"
         cg.add(metadata.set_declared_kind(
-            f"hioc-cover-v1:{kind}:{subtype}:{klass}",
+            f"hioc-cover-v2:{kind}:{subtype}:{klass}:{group}",
             config[CONF_DEVICE_TYPE], subtype
         ))
+        cg.add(metadata.set_cover_observation(True))
 
     await create_companion_sensors(config, parent)
