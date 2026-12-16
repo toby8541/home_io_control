@@ -10,3 +10,7 @@ docs/doxygen/
 # Never commit locally generated ESPHome secrets.
 **/secrets.yaml
 .venv/
+
+# Local browser test dependencies
+/tests/browser/node_modules/
+/tests/browser/test-results/

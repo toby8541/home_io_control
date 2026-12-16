@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "version": "1.0.0-rc.14",
+  "version": "1.0.0-rc.15",
   "channel": "candidate",
   "radio_commit": "e303b9ae107dfcb716156aeef9052ec25f8b2cee",
   "upstream_commit": "7246a4c8ab55959e426ac627ed895662ddae8c3e",
   "esphome": "2026.11.3",
-  "previous_version": "1.0.0-rc.13",
-  "previous_commit": "205edd840af9f82efae87b1b240246f01e214a9b"
+  "previous_version": "1.0.0-rc.14",
+  "previous_commit": "482d67913df228dffb108bac033af17029bd81bd"
 }

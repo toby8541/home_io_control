@@ -62,3 +62,7 @@ Tests de non-régression des autorisations, contrôle des profils et secrets sui
 ## rc.14
 
 Tests de télémétrie, âge des statuts et suivi non corrélé. Validation du module OLED sans rafraîchissement périodique par les deux compilations. Les tests navigateur et la consommation dynamique restent à faire.
+
+## rc.15
+
+Ajout d'une matrice navigateur Chromium/Firefox avec Playwright épinglé et serveur HTTP/SSE local synthétique. Voir [simulateur](simulateur-web.md) et [protocole matériel](validation-materielle.md).

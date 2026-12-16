@@ -7,6 +7,7 @@ on:
       - "components/**"
       - "config/examples/**"
       - "tests/web/**"
+      - "tests/browser/**"
       - "scripts/check_io_secrets.py"
       - "scripts/requirements-io-tools.txt"
       - "scripts/install_io.py"
@@ -21,6 +22,7 @@ on:
       - "components/**"
       - "config/examples/**"
       - "tests/web/**"
+      - "tests/browser/**"
       - "scripts/check_io_secrets.py"
       - "scripts/requirements-io-tools.txt"
       - "scripts/install_io.py"
@@ -138,6 +140,29 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror tests/web/test_oled_render.cpp -o "$RUNNER_TEMP/test_oled_render"
           "$RUNNER_TEMP/test_oled_render"
+
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/browser
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --ignore-scripts --no-package-lock
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node --test dashboard-browser.test.mjs
+        env:
+          HIOC_BROWSER: ${{ matrix.engine }}
 
   firmware:
     runs-on: ubuntu-latest

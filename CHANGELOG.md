@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.15 — développement] — 2026-12-16
+
+- Serveur de simulation HTTP/SSE en boucle locale, données entièrement synthétiques, aucune commande vers une installation réelle.
+- Tests Playwright Chromium et Firefox du vrai module web : navigation, groupes, accès, éligibilité, refus, reconnexion, suivi, DOM, affichage mobile et charge.
+- Protocole matériel complet, endurance sept jours, sécurité Axovia, sauvegarde et retour arrière. Aucun essai physique exécuté.
+- Les 28 jobs du dernier commit rc.14 ont réussi. Base du composant inchangée. CI rc.15 et alertes CodeQL à vérifier ; pas de publication stable.
+
 ## [1.0.0-rc.14 — développement] — 2026-12-16
 
 - Réconciliation des cartes visibles, conservation des éléments inchangés, arrêt des rendus de pages cachées, horloge monotone et masquage des données périmées lors d'une déconnexion.

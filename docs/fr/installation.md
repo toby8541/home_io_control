@@ -2,7 +2,7 @@
 
 Ce guide est prévu pour Home Assistant OS et une Heltec WiFi LoRa 32 V3 / V3.2 / V3.4 avec SX1262 et antenne 868 MHz. Autres cartes : [documentation amont](https://github.com/laberning/home_io_control/blob/main/docs/hardware.md). Cette configuration n'est pas encore testée sur matériel.
 
-Pour la rc.12, commencer par [l'assistant d'installation local](assistant-installation.md) qui prépare les fichiers et les secrets dans un dossier neuf. Suivre aussi [les deux profils et l'assistant de migration TaHoma](migration-tahoma.md). Ne pas activer le serveur web pendant la manipulation des clés.
+Pour la rc.15, commencer par [l'assistant d'installation local](assistant-installation.md) qui prépare les fichiers et les secrets dans un dossier neuf. Suivre aussi [les deux profils et l'assistant de migration TaHoma](migration-tahoma.md). Ne pas activer le serveur web pendant la manipulation des clés.
 
 ## 1. Préparer
 
@@ -68,6 +68,8 @@ Appuyer sur Scan Paired Devices. Copier les blocs YAML proposés dans les logs e
 - [ ] Remplacer les entités Overkiz dans les automatismes seulement après validation.
 
 Les fonctions locales restent disponibles sans Internet si Home Assistant, la passerelle et le LAN sont opérationnels. Les services cloud ne sont pas remplacés.
+
+Voir le [protocole complet rc.15](validation-materielle.md) pour les résultats à relever avant promotion stable.
 
 ## Retour arrière
 
