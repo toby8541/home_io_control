@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.8 — développement] — 2026-12-16
+
+- Nouvelle page Radio IO : association prudente des compagnons RSSI, Last Contact, Exchange Failures, Unconfirmed Exchanges, Active Issue et dernière commande aux entités publiées.
+- Mesures manquantes ou ambiguës masquées, zéro préservé, valeurs masquées lors d'une déconnexion ; explication des refus d'authentification et protections.
+- Pas de taux de réussite, de latence ou d'indisponibilité déduite sans mesure adéquate ; pas de trafic radio supplémentaire ni de changement du moteur.
+- Tests Node de regroupement, validation des données et diagnostic ; guide d'essais physiques. La rc.7 a réussi ses tests Python/JS, compilation rc.7 à confirmer dans Actions.
+
 ## [1.0.0-rc.7 — développement] — 2026-12-16
 
 - Version déclarée HIOC dans les deux profils ESPHome et dans la page Système, distincte de la version ESPHome et du module web.

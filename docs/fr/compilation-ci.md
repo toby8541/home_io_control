@@ -34,3 +34,7 @@ Le job backup-restore installe la bibliothèque cryptography et exécute les tes
 ## rc.7
 
 Le job release-metadata vérifie le manifeste, l'ordre des versions candidates, la cohérence des profils et une requête HTTPS simulée sans accès réseau. Reproduction : `python tests/web/test_check_io_updates.py`. Les deux profils continuent d'être compilés séparément. La CI n'atteste pas l'intégrité d'un appareil ni le retour arrière réel.
+
+## rc.8
+
+Les tests Node couvrent également l'association des compagnons radio, les conflits, valeurs absentes et invalides, compteurs nuls et conseils de diagnostic. Aucun test de communication radio réelle dans la CI ; voir [protocole d'essais](diagnostics-radio.md).

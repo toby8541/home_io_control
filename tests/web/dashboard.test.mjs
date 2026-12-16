@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -96,4 +96,49 @@ test("YAML généré : noms sûrs et dédoublonnage",()=>{
  assert.equal(generateDeviceYaml([]),"");
  const unknown=parseScanReport(scanFixture.replace('"My Light"','"My \\xE9"'));
  assert.equal(unknown.devices[1].needsName,true);
+});
+
+test("radio : association exacte, namespaces et absence de confusion Wi-Fi",()=>{
+ const a={id:"cover/Salon/Volet Nord",name:"Volet Nord"};
+ const b={id:"cover/Cuisine/Volet Nord",name:"Volet Nord"};
+ const rssi={id:"sensor/Salon/Volet Nord RSSI",value:-62};
+ const contact={id:"sensor/Cuisine/Volet Nord Last Contact",value:93};
+ const other={id:"sensor/Salon/Volet Nord Est RSSI",value:-90};
+ const wifi={id:"sensor/Signal Wi-Fi passerelle",value:-40};
+ const g=groupRadioDiagnostics([a,b,rssi,contact,other,wifi]);
+ assert.equal(g.groups.length,2);
+ assert.equal(g.groups[0].fields.rssi,rssi);
+ assert.equal(g.groups[0].fields.contact,undefined);
+ assert.equal(g.groups[1].fields.contact,contact);
+ assert.equal(g.unmatched,1);
+ assert.equal(radioMetric(wifi),null);
+ assert.equal(radioMetric({id:"sensor/Volet Nord RSSI supplémentaire"}),null);
+ assert.equal(groupRadioDiagnostics([a,{id:"light/Salon/Volet Nord"},rssi]).unmatched,1);
+ const duplicate=groupRadioDiagnostics([a,rssi,{id:"sensor/Salon/volet_nord_rssi",value:-80}]);
+ assert.equal(duplicate.groups[0].fields.rssi,undefined);
+ assert.equal(duplicate.groups[0].ambiguous.has("rssi"),true);
+});
+test("radio : formats stricts, zéro réel et état déconnecté",()=>{
+ const f=k=>RADIO_FIELDS.find(x=>x.key===k);
+ assert.equal(formatRadioValue(f("rssi"),{state:"-67 dBm"}),"-67 dBm");
+ assert.equal(radioValue(f("rssi"),{value:4}),null);
+ assert.equal(formatRadioValue(f("contact"),{value:93}),"1 min 33 s");
+ assert.equal(formatRadioValue(f("contact"),{value:86461}),"1 j 0 h");
+ assert.equal(formatRadioValue(f("failures"),{value:0}),"0");
+ assert.equal(radioValue(f("unconfirmed"),{value:1.5}),null);
+ for(const v of ["",null,"unavailable",NaN,"1e2","-1",true])assert.equal(radioValue(f("failures"),{value:v}),null);
+ assert.equal(formatRadioValue(f("rssi"),{value:-55},false),"—");
+ assert.equal(formatRadioValue(f("failures"),null),"—");
+ assert.equal(formatRadioValue(f("issue"),{value:""}),"Aucun problème actif signalé");
+ assert.equal(formatRadioValue(f("issue"),{value:"UNKNOWN"}),"—");
+ assert.equal(formatRadioValue(f("controller"),{value:"123ABC (this hub)"}),"123ABC (cette passerelle)");
+ assert.equal(formatRadioValue(f("source"),{value:"user_remote(0x01)"}),"user_remote(0x01)");
+ assert.equal(radioValue(f("controller"),{value:"A".repeat(32)}),null);
+});
+test("radio : distinguer authentification et protections, ne pas inventer d'état",()=>{
+ assert.match(radioIssueAdvice({value:"BAD_MAC"}),/Authentification/);
+ assert.match(radioIssueAdvice({state:"LIMITATION_BY_WIND"}),/Protection vent/);
+ assert.equal(radioIssueAdvice({value:"BAD_MAC"},false),null);
+ assert.equal(radioIssueAdvice({value:""}),null);
+ assert.equal(radioIssueAdvice({value:"UNAVAILABLE"}),null);
 });
