@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -141,4 +141,33 @@ test("radio : distinguer authentification et protections, ne pas inventer d'éta
  assert.equal(radioIssueAdvice({value:"BAD_MAC"},false),null);
  assert.equal(radioIssueAdvice({value:""}),null);
  assert.equal(radioIssueAdvice({value:"UNAVAILABLE"}),null);
+});
+
+test("pilotage : position explicite et bornes de l'API",()=>{
+ const e={id:"cover/Salon/Volet Nord",position:0.35,value:0.35};
+ assert.equal(explicitPosition(e),35);
+ assert.equal(localCommandPath(e,"position",45),"/cover/Salon/Volet%20Nord/set?position=0.45");
+ assert.equal(localCommandPath(e,"position",100),"/cover/Salon/Volet%20Nord/set?position=1");
+ assert.equal(localCommandPath(e,"position",0),"/cover/Salon/Volet%20Nord/set?position=0");
+ for(const bad of [-1,101,NaN,20.5,"50",null])assert.equal(localCommandPath(e,"position",bad),null);
+ assert.equal(explicitPosition({id:"cover/Portail",value:1}),null);
+ assert.equal(localCommandPath({id:"cover/Portail",value:1},"position",50),null);
+ assert.equal(localCommandPath({id:"cover/x",position:"0.5"},"position",50),null);
+ assert.equal(localCommandPath(e,"stop"),"/cover/Salon/Volet%20Nord/stop");
+});
+test("pilotage : autorisation explicite, refus des autres domaines et actions",()=>{
+ const s={id:"switch/Lampe"},l={id:"light/Lumière"};
+ assert.equal(localCommandPath(s,"turn_on"),null);
+ assert.equal(localCommandPath(s,"turn_on",undefined,true),"/switch/Lampe/turn_on");
+ assert.equal(localCommandPath(l,"turn_off",undefined,true),"/light/Lumi%C3%A8re/turn_off");
+ for(const id of ["switch/Recover System Key","switch/Scan Paired","switch/Discover Pair","switch/../x","switch/x?y","switch/x\\y","button/Reboot","lock/Porte","climate/Chauffage"])assert.equal(localCommandPath({id},"turn_on",undefined,true),null);
+ assert.equal(localCommandPath(s,"toggle",undefined,true),null);
+ assert.equal(localCommandPath(s,"position",50,true),null);
+});
+test("pilotage groupé : sélection exacte et exclusion des autres domaines",()=>{
+ const a={id:"cover/Salon"},b={id:"cover/Cuisine"},l={id:"light/Lampe"};
+ assert.deepEqual(groupCoverTargets([a,b,l],new Set([a.id,l.id])),[a]);
+ assert.deepEqual(groupCoverTargets([a,a,b],new Set([a.id,b.id])),[b]);
+ assert.deepEqual(groupCoverTargets([a,b],new Set(["cover/Inconnu"])),[]);
+ assert.deepEqual(groupCoverTargets([a,b],[]),[]);
 });

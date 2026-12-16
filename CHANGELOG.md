@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.9 — développement] — 2026-12-16
+
+- Réglage de position explicite des volets compatibles, commande Allumer/Éteindre avec autorisation de session des charges ordinaires, groupe temporaire de volets sélectionnés.
+- Envois groupés séquentiels, confirmation, limite de 12, arrêt de la série en cas d'erreur ou déconnexion, pas de réessai ni de mouvement simultané garanti.
+- Aucun changement radio ; les réponses HTTP ne confirment pas le mouvement. Tests Node des chemins/capacités, fixture ESPHome avec volet, lumière et interrupteur.
+- Les deux workflows rc.8 ont réussi. CI rc.9, essais navigateur et matériels encore nécessaires. Écran OLED et assistant d'installation reportés.
+
 ## [1.0.0-rc.8 — développement] — 2026-12-16
 
 - Nouvelle page Radio IO : association prudente des compagnons RSSI, Last Contact, Exchange Failures, Unconfirmed Exchanges, Active Issue et dernière commande aux entités publiées.

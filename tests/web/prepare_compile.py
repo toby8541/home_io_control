@@ -33,6 +33,20 @@ cover:
     io_device_id: "FEEB1E"
     io_device_type: "roller_shutter"
     io_subtype: 0
+
+light:
+  - platform: home_io_control
+    name: "CI Test Light"
+    io_device_id: "FEEB20"
+    io_device_type: "light"
+    io_subtype: 0
+
+switch:
+  - platform: home_io_control
+    name: "CI Test Switch"
+    io_device_id: "FEEB21"
+    io_device_type: "on_off_switch"
+    io_subtype: 2
 """
 (target / "io-homecontrol.yaml").write_text(starter, encoding="utf-8")
 for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs"):

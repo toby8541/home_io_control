@@ -29,7 +29,7 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 - Interface responsive en français, thème clair/sombre selon le navigateur.
 - Flux SSE /events : états des entités publiées, connexion, durée de fonctionnement, recherche.
 - Volets/stores : ouverture, arrêt, fermeture via API REST ; affichage de la position publiée (estimée en 1W, et parfois optimiste en 2W avant confirmation). Les requêtes HTTP ne prouvent pas que le moteur a exécuté la commande.
-- Autres équipements et capteurs : consultation uniquement dans cette interface.
+- Éclairages et interrupteurs : commande on/off après autorisation individuelle de session. Autres domaines et capteurs : consultation uniquement.
 - Signal Wi-Fi et IP de la passerelle. RSSI IO, erreurs, dernier contact si les entités de diagnostic sont effectivement exposées par le firmware. Voir [diagnostics amont](https://github.com/laberning/home_io_control/blob/main/docs/diagnostic-entities.md).
 - Navigation : Vue générale, Équipements, Diagnostics et Système. La page Système utilise les capteurs debug ESPHome (tas libre, minimum depuis démarrage, bloc libre maximal, fragmentation, temps de boucle), ainsi que version ESPHome, IP, Wi-Fi, motif de redémarrage et uptime SSE. Les valeurs sont absentes si non publiées ou si la connexion est perdue ; elles ne sont pas simulées. La RAM libre du tas n'est pas la RAM statique indiquée par le compilateur.
 - Aucun appareil fictif. La liste montre les entités configurées/publiées, pas un scan radio brut.
@@ -39,6 +39,8 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 - Page Configuration : import manuel du message expurgé Scan Paired Devices, sélection/renommage des nouveaux appareils compatibles et brouillon YAML groupé. Voir [gestionnaire d'équipements](gestionnaire-equipements.md).
 
 - Page Radio IO : regroupement des compagnons radio, mesures réelles publiées, ambiguïtés et valeurs manquantes explicites ; aucun sondage supplémentaire. Voir [diagnostics radio](diagnostics-radio.md).
+
+- Pilotage rc.9 : curseur de position explicite, commandes on/off après autorisation de session, groupe temporaire de volets avec envoi séquentiel. Voir [pilotage local](pilotage-local.md) pour les limites et précautions.
 
 ## Sécurité et limites
 

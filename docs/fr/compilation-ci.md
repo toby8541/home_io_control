@@ -38,3 +38,7 @@ Le job release-metadata vérifie le manifeste, l'ordre des versions candidates, 
 ## rc.8
 
 Les tests Node couvrent également l'association des compagnons radio, les conflits, valeurs absentes et invalides, compteurs nuls et conseils de diagnostic. Aucun test de communication radio réelle dans la CI ; voir [protocole d'essais](diagnostics-radio.md).
+
+## rc.9
+
+Les tests Node vérifient les chemins de commande et la sélection groupée ; les deux profils compilent désormais un volet, une lumière et un interrupteur fictifs. La CI ne teste ni les interactions DOM réelles ni les mouvements radio.
