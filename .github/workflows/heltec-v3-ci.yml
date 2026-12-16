@@ -1,0 +1,188 @@
+name: Heltec V3 firmware CI
+
+on:
+  push:
+    branches: [feature/web-dashboard, dev, stable]
+    paths:
+      - "components/**"
+      - "config/examples/**"
+      - "tests/web/**"
+      - "tests/browser/**"
+      - "scripts/check_io_secrets.py"
+      - "scripts/requirements-io-tools.txt"
+      - "scripts/install_io.py"
+      - "scripts/io_backup.py"
+      - "scripts/requirements-io-backup.txt"
+      - "scripts/check_io_updates.py"
+      - "release-info.json"
+      - ".github/workflows/heltec-v3-ci.yml"
+  pull_request:
+    branches: [dev, stable]
+    paths:
+      - "components/**"
+      - "config/examples/**"
+      - "tests/web/**"
+      - "tests/browser/**"
+      - "scripts/check_io_secrets.py"
+      - "scripts/requirements-io-tools.txt"
+      - "scripts/install_io.py"
+      - "scripts/io_backup.py"
+      - "scripts/requirements-io-backup.txt"
+      - "scripts/check_io_updates.py"
+      - "release-info.json"
+      - ".github/workflows/heltec-v3-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check config/examples/io-web-dashboard.mjs
+      - run: node --test tests/web/dashboard.test.mjs
+
+  secret-format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.3
+      - run: python tests/web/test_check_io_secrets.py
+
+  backup-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/requirements-io-backup.txt
+      - run: python tests/web/test_io_backup.py
+
+  release-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tests/web/test_check_io_updates.py
+
+  installer-setup:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.3
+      - run: python tests/web/test_install_io.py
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit==2.10.1
+      - run: python -m pip_audit -r scripts/requirements-io-tools.txt -r scripts/requirements-io-backup.txt
+
+  profile-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tests/web/test_profile_security.py
+
+  oled-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test OLED formatting and pixel bounds
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tests/web/test_oled_render.cpp -o "$RUNNER_TEMP/test_oled_render"
+          "$RUNNER_TEMP/test_oled_render"
+
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/browser
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --ignore-scripts --no-package-lock
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node --test dashboard-browser.test.mjs
+        env:
+          HIOC_BROWSER: ${{ matrix.engine }}
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [migration, daily]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare temporary test configuration
+        run: python3 tests/web/prepare_compile.py "$RUNNER_TEMP/hioc-web" ${{ matrix.profile }}
+      - name: Validate ESPHome configuration
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 config /config/io-homecontrol.yaml
+      - name: Compile Heltec V3 firmware
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 compile /config/io-homecontrol.yaml
+      - name: Delete temporary credentials and test firmware
+        if: always()
+        run: sudo rm -rf -- "$RUNNER_TEMP/hioc-web"

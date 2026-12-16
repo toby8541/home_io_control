@@ -539,6 +539,45 @@ async def create_companion(
     return entity
 
 
+# Explicitly opted-in physical loads only; no hub control or cover companion uses this path.
+CONF_WEB_LOAD_VERIFIED = "web_load_verified"
+CONF_WEB_LOAD_KIND_ID = "_web_load_kind_id"
+IOHomeWebLoadKindTextSensor = home_io_control_ns.class_(
+    "IOHomeCoverKindTextSensor", text_sensor.TextSensor, cg.Component
+)
+
+def inject_web_load_id(config, parent_id_key, expected_type):
+    if not config.get(CONF_WEB_LOAD_VERIFIED, False):
+        return config
+    name = config.get(CONF_NAME, "")
+    if (not name or len(name.encode("utf-8")) > 95
+            or device_type_name(config.get(CONF_DEVICE_TYPE)) != expected_type
+            or CONF_SUBTYPE not in config):
+        raise cv.Invalid("web_load_verified requires an explicitly typed and named physical IO load")
+    return inject_companion_ids(config, (
+        (CONF_WEB_LOAD_KIND_ID, "web_load_kind", IOHomeWebLoadKindTextSensor, None),
+    ), parent_id_key)
+
+async def create_web_load_kind(config, parent):
+    if CONF_WEB_LOAD_KIND_ID not in config:
+        return
+    kind = device_type_name(config[CONF_DEVICE_TYPE])
+    subtype = config[CONF_SUBTYPE]
+    metadata = await create_companion(
+        config, parent,
+        schema=text_sensor.text_sensor_schema(
+            IOHomeWebLoadKindTextSensor, entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+        ),
+        new_entity=text_sensor.new_text_sensor,
+        id_key=CONF_WEB_LOAD_KIND_ID,
+        name=companion_entity_name(config, "HIOC Load Kind"),
+        overrides={CONF_DISABLED_BY_DEFAULT: False},
+    )
+    cg.add(metadata.set_declared_kind(
+        f"hioc-load-v1:{kind}:{subtype}", config[CONF_DEVICE_TYPE], subtype
+    ))
+
+
 async def create_user_companion(config, parent, *, new_entity, entity_config):
     """Create one device-bound companion whose config the user's YAML already supplied.
 

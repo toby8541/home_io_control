@@ -46,6 +46,66 @@ class IOHomeCompanionTextSensor : public text_sensor::TextSensor, public Compone
   [[nodiscard]] float get_setup_priority() const override { return setup_priority::DATA; }
 };
 
+/// Read-only classification of a configured two-way cover for the local web UI.
+/// This is configuration metadata with a registry/contact consistency check, NOT a proof
+/// of the physical product identity. It sends no radio commands and never publishes keys.
+class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
+ public:
+  void set_declared_kind(const std::string &kind, uint16_t type, uint8_t subtype) {
+    this->declared_kind_ = kind;
+    this->declared_type_ = type;
+    this->declared_subtype_ = subtype;
+  }
+
+  void set_cover_observation(bool enabled) { this->cover_observation_ = enabled; }
+
+  void setup() override {
+    this->publish_kind_("pending", "unknown");
+    this->register_companion_binding_([this](const IoDevice &dev) {
+      if (dev.last_seen_ms == 0) {
+        this->publish_kind_("pending", "unknown");
+      } else if (static_cast<uint16_t>(dev.type) != this->declared_type_ || dev.subtype != this->declared_subtype_) {
+        this->publish_kind_("conflict", "unknown");
+      } else {
+        const char *observation = "unknown";
+        if (this->cover_observation_) {
+          if (!dev.is_stopped) {
+            observation = "moving";
+          } else if (dev.position >= 0.0F && dev.position <= 100.0F) {
+            const bool invert = dev.invert_override.value_or(dev.inverted);
+            const float closed = invert ? 0.0F : 100.0F;
+            observation = dev.position == closed ? "closed" : "not_closed";
+          }
+        }
+        // Device-level evidence only, not a command-specific acknowledgement.
+        // Timestamps and counters are boot-local and may wrap; no radio addresses or keys.
+        const std::string evidence = "|" + std::to_string(dev.last_status) + ":" +
+            std::to_string(dev.last_result_at_ms) + ":" +
+            std::to_string(dev.last_result_code) + ":" +
+            std::to_string(dev.exchange_timeout_count) + ":" +
+            std::to_string(dev.exchange_unconfirmed_count);
+        this->publish_kind_("seen", observation, evidence);
+      }
+    });
+  }
+
+ protected:
+  void publish_kind_(const char *status, const char *observation, const std::string &evidence = {}) {
+    const std::string value = this->declared_kind_ + ":" + status +
+        (this->cover_observation_ ? std::string(":") + observation : std::string()) + evidence;
+    if (value != this->last_metadata_) {
+      this->last_metadata_ = value;
+      this->publish_state(value);
+    }
+  }
+
+  std::string declared_kind_;
+  std::string last_metadata_;
+  uint16_t declared_type_{0};
+  uint8_t declared_subtype_{0};
+  bool cover_observation_{false};
+};
+
 /// @brief Shared base for the companions that publish one cumulative `uint16_t` counter held on
 /// IoDevice.
 ///

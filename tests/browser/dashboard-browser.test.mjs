@@ -1,0 +1,155 @@
+import {test,before,after} from "node:test";
+import assert from "node:assert/strict";
+import {chromium,firefox} from "playwright";
+import {startMock,ids,coverMarker,fixture} from "./mock-esphome.mjs";
+
+const engines={chromium,firefox};
+const engine=process.env.HIOC_BROWSER||"chromium";
+assert.ok(Object.hasOwn(engines,engine),"Unknown browser engine");
+let browser;
+before(async()=>{browser=await engines[engine].launch({headless:true})});
+after(async()=>{await browser?.close()});
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label="condition",timeout=9000){
+  const end=Date.now()+timeout;
+  do{if(await fn())return;await pause(40)}while(Date.now()<end);
+  assert.fail("Timed out: "+label);
+}
+async function withMock(fn,viewport={width:1100,height:800},initial=fixture()){
+  const mock=await startMock(0,initial);
+  let context;
+  try{
+    context=await browser.newContext({viewport,serviceWorkers:"block"});
+    const external=[];
+    await context.route("**/*",route=>{
+      if(new URL(route.request().url()).origin===mock.url)return route.continue();
+      external.push(route.request().url());return route.abort();
+    });
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    page.on("dialog",dialog=>dialog.accept());
+    await page.goto(mock.url,{waitUntil:"domcontentloaded"});
+    await until(async()=>((await page.locator("#hioc-status").textContent())||"").includes("Connecté en local"),"SSE ready");
+    await page.locator("#hioc-devices h3").filter({hasText:"Volet Salon"}).first().waitFor();
+    await fn(page,mock);
+    assert.deepEqual(errors,[],"uncaught browser errors");
+    assert.deepEqual(external,[],"unexpected external requests");
+  }finally{await context?.close();await mock.close()}
+}
+const card=(p,name,section="#hioc-devices")=>p.locator(section+" article").filter({has:p.getByRole("heading",{name,exact:true})});
+const button=(c,name)=>c.getByRole("button",{name,exact:true});
+const group=c=>c.getByRole("checkbox",{name:"Inclure dans le groupe de volets"});
+const pageTab=(p,name)=>p.locator("nav").getByRole("button",{name,exact:true});
+const assertText=async(locator,pattern)=>until(async()=>pattern.test(await locator.textContent()||""),String(pattern));
+
+test("SSE, DOM stable, navigation, accès séparés et données non exécutables",{timeout:35000},async()=>withMock(async(p,m)=>{
+  const salon=card(p,"Volet Salon"),unknown=card(p,"Type inconnu");
+  await until(()=>group(salon).isEnabled(),"volet eligible");
+  assert.equal(await button(unknown,"Ouvrir").isDisabled(),true);
+  assert.equal(await button(unknown,"Arrêter").isEnabled(),true);
+  assert.equal(await group(card(p,"Volet Solo")).count(),0);
+  assert.equal(await card(p,"Volet trompeur").count(),0);
+  assert.equal(await card(p,"Mode technique").getByRole("checkbox").count(),0);
+  assert.equal(await p.getByText("SYNTHETIC_PRIVATE_SENTINEL",{exact:false}).count(),0);
+  const marker=await salon.elementHandle();
+  m.emit({id:"sensor/Passerelle RAM libre",value:110000,state:"110000 B"});
+  m.emit({id:ids.cuisine,position:0.42});
+  await assertText(card(p,"Volet Cuisine").locator(".value"),/42 %/);
+  assert.equal(await salon.evaluate((el,old)=>el===old,marker),true);
+  await marker.dispose();
+  await pageTab(p,"Portails et accès").click();
+  const gate=card(p,"Volet trompeur","#hioc-access");
+  await assertText(gate.locator(".value"),/Fermé \(dernière position reçue\)/);
+  assert.equal(await gate.locator('input[type="range"]').count(),0);
+  assert.equal(await gate.getByRole("checkbox").count(),0);
+  assert.equal(await card(p,"Garage","#hioc-access").count(),1);
+  assert.equal(await card(p,"Fenetre","#hioc-access").count(),1);
+  m.ping(400);
+  await assertText(gate.locator(".value"),/Observation non récente/);
+  await pageTab(p,"Équipements").click();
+  m.emit({id:"sensor/Test XSS",name:"<img src=x onerror=alert(1)>",value:"<script>test</script>",state:"<script>test</script>"});
+  await pageTab(p,"Diagnostics").click();
+  await p.getByRole("heading",{name:"<img src=x onerror=alert(1)>",exact:true}).waitFor();
+  assert.equal(await p.locator('img[src="x"]').count(),0);
+  assert.deepEqual(m.posts,[]);
+}));
+test("groupes : sélection, exclusion accès, arrêt sur refus HTTP",{timeout:35000},async()=>withMock(async(p,m)=>{
+  await group(card(p,"Volet Salon")).check();
+  await group(card(p,"Volet Cuisine")).check();
+  await assertText(p.locator("#hioc-group-count"),/2 volet/);
+  m.setPostHandler(()=>503);
+  await p.locator("#hioc-group-close").click();
+  await assertText(p.locator("#hioc-group-result"),/1 non confirmée\(s\), 1 non envoyée/);
+  assert.equal(m.posts.length,1);
+  assert.match(m.posts[0],/^\/cover\/Volet%20(Salon|Cuisine)\/close$/);
+  await pageTab(p,"Commandes").click();
+  await assertText(p.locator("#hioc-commands"),/HTTP non confirmé.*exécution non confirmée/s);
+}));
+test("groupes : retrait d'éligibilité en cours de série",{timeout:35000},async()=>withMock(async(p,m)=>{
+  await group(card(p,"Volet Salon")).check();
+  await group(card(p,"Volet Cuisine")).check();
+  m.setPostHandler(path=>{
+    const other=path.includes("Salon")?ids.cuisine:ids.salon;
+    m.emit(coverMarker(other,"roller_shutter",0,"shutter",true,"conflict","unknown"));
+    return 200;
+  });
+  await p.locator("#hioc-group-open").click();
+  await assertText(p.locator("#hioc-group-result"),/1 acceptée\(s\) par ESPHome, 0 non confirmée\(s\), 1 non envoyée/);
+  assert.equal(m.posts.length,1);
+  assert.match(m.posts[0],/^\/cover\/Volet%20(Salon|Cuisine)\/open$/);
+}));
+test("commande individuelle, télémétrie non corrélée et reconnexion",{timeout:40000},async()=>withMock(async(p,m)=>{
+  const salon=card(p,"Volet Salon");
+  await group(salon).check();
+  await button(salon,"Ouvrir").click();
+  await until(()=>m.posts.length===1,"POST");
+  m.emit(coverMarker(ids.salon,"roller_shutter",0,"shutter",true,"seen","moving","|100100:0:0:0:0"));
+  await pageTab(p,"Commandes").click();
+  await assertText(p.locator("#hioc-commands"),/HTTP accepté.*nouveau statut observé.*non corrélé.*exécution non confirmée/s);
+  await pageTab(p,"Équipements").click();
+  m.disconnect();
+  await assertText(p.locator("#hioc-status"),/Déconnecté/);
+  await until(()=>button(salon,"Ouvrir").isDisabled(),"disconnected control disabled");
+  assert.equal(await salon.locator('input[type="range"]').count(),0);
+  assert.equal(await button(salon,"Arrêter").isDisabled(),true);
+  assert.equal(m.posts.length,1);
+  m.resume();
+  await p.locator("#hioc-reconnect").click();
+  await until(()=>group(salon).isEnabled(),"reconnected");
+  assert.equal(await group(salon).isChecked(),false);
+  await pageTab(p,"Commandes").click();
+  await assertText(p.locator("#hioc-commands"),/suivi clos/);
+  assert.equal(m.posts.length,1);
+}));
+test("charge autorisée, commande portail individuelle et affichage mobile",{timeout:35000},async()=>withMock(async(p,m)=>{
+  const lamp=card(p,"Lampe");
+  await lamp.getByRole("checkbox").check();
+  await button(lamp,"Allumer").click();
+  await until(()=>m.posts.length===1,"lamp POST");
+  assert.equal(m.posts[0],"/light/Lampe/turn_on");
+  await pageTab(p,"Portails et accès").click();
+  const gate=card(p,"Volet trompeur","#hioc-access");
+  await button(gate,"Fermer").click();
+  await until(()=>m.posts.length===2,"individual gate POST");
+  assert.equal(m.posts[1],"/cover/Volet%20trompeur/close");
+  await button(gate,"Arrêter").click();
+  await until(()=>m.posts.length===3,"individual stop POST");
+  assert.equal(m.posts[2],"/cover/Volet%20trompeur/stop");
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+},{width:390,height:844}));
+test("charge : 40 équipements supplémentaires et navigation sans action",{timeout:40000},async()=>{
+ const initial=[...fixture(),...Array.from({length:40},(_,i)=>({id:"sensor/Capteur "+i,value:i,state:String(i)}))];
+ await withMock(async(p,m)=>{
+   await pageTab(p,"Diagnostics").click();
+   await p.getByRole("heading",{name:"Capteur 39",exact:true}).waitFor();
+   await pageTab(p,"Système").click();
+   await assertText(p.locator("#hioc-system"),/RAM disponible.*100 Kio/s);
+   await pageTab(p,"Migration").click();
+   await p.locator("#hioc-migration .current").waitFor();
+   await pageTab(p,"Configuration").click();
+   await p.locator("#hioc-report").fill("invalid report");
+   await p.locator("#hioc-import").click();
+   assert.equal(await p.locator("#hioc-export").inputValue(),"");
+   assert.deepEqual(m.posts,[]);
+ },{width:1280,height:800},initial);
+});

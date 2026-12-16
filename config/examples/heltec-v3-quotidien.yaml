@@ -1,0 +1,82 @@
+# Home IO Control — profil quotidien, v1.0.0-rc.15
+# Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
+# Configuration candidate : compilation et essai matériel requis.
+# Copier dans ESPHome sous io-homecontrol.yaml.
+# Remplir secrets.yaml et choisir une identité provisoire unique.
+# Pour une installation existante, récupérer ensuite l'identité de la passerelle.
+# Après migration et validation, copier les deux fichiers io-web-dashboard.* à côté de ce YAML.
+# Ne jamais activer la récupération ou l'appairage en même temps que ce serveur HTTP.
+substitutions:
+  hioc_release: "1.0.0-rc.15"
+
+esphome:
+  name: io-homecontrol
+  friendly_name: Home IO Control
+  project:
+    name: toby8541.home_io_control
+    version: "${hioc_release}"
+
+esp32:
+  variant: esp32s3
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+logger:
+  level: INFO
+
+api:
+  # Ne pas redémarrer si aucun client API (Home Assistant arrêté).
+  reboot_timeout: 0s
+  encryption:
+    key: !secret io_api_key
+
+ota:
+  - platform: esphome
+    password: !secret io_ota_password
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/toby8541/home_io_control
+      ref: e303b9ae107dfcb716156aeef9052ec25f8b2cee
+
+spi:
+  clk_pin: 9
+  mosi_pin: 10
+  miso_pin: 11
+
+home_io_control:
+  id: hioc_hub
+  cs_pin: 8
+  rst_pin: 12
+  dio1_pin: 14
+  busy_pin: 13
+  radio_type: sx1262
+  tcxo_voltage: 1_8V
+  node_id: !secret io_node_id
+  system_key: !secret io_system_key
+
+  # Mode quotidien : aucun contrôle d'enrôlement publié par ces options.
+  discover_and_pair_button: false
+  accept_foreign_pairing: false
+  scan_paired_devices_button: false
+
+# Ajouter ici les blocs cover:, light:, climate: réellement détectés.
+# Copier io-oled-heltec-v3.yaml et hioc-oled-render.h à côté du YAML.
+# Retirer la ligne hioc_oled si le module OLED n'est pas souhaité.
+
+packages:
+  hioc_web: !include io-web-dashboard.yaml
+  hioc_oled: !include io-oled-heltec-v3.yaml
+
+# Identifiant déclaré à la compilation ; pas une attestation cryptographique.
+text_sensor:
+  - platform: template
+    name: "Passerelle version HIOC"
+    entity_category: diagnostic
+    lambda: 'return std::string("${hioc_release}");'
+    update_interval: 30s

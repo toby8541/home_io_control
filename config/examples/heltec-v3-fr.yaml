@@ -1,12 +1,19 @@
-# Home IO Control — fork français, v1.0.0-rc.1
+# Home IO Control — profil de migration privé, v1.0.0-rc.15
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
 # Remplir secrets.yaml et choisir une identité provisoire unique.
 # Pour une installation existante, récupérer ensuite l'identité de la passerelle.
+# NE PAS inclure io-web-dashboard.yaml ou tout web_server dans ce profil.
+substitutions:
+  hioc_release: "1.0.0-rc.15"
+
 esphome:
   name: io-homecontrol
   friendly_name: Home IO Control
+  project:
+    name: toby8541.home_io_control
+    version: "${hioc_release}"
 
 esp32:
   variant: esp32s3
@@ -21,6 +28,8 @@ logger:
   level: DEBUG
 
 api:
+  # Ne pas redémarrer si aucun client API (Home Assistant arrêté).
+  reboot_timeout: 0s
   encryption:
     key: !secret io_api_key
 
@@ -32,7 +41,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: dev
+      ref: e303b9ae107dfcb716156aeef9052ec25f8b2cee
 
 spi:
   clk_pin: 9
@@ -40,6 +49,7 @@ spi:
   miso_pin: 11
 
 home_io_control:
+  id: hioc_hub
   cs_pin: 8
   rst_pin: 12
   dio1_pin: 14
@@ -49,10 +59,21 @@ home_io_control:
   node_id: !secret io_node_id
   system_key: !secret io_system_key
 
-  # Désactiver les fonctions d'enrôlement inutiles après validation.
+  # Mode temporaire de migration. Passer au profil quotidien après validation.
   discover_and_pair_button: true
   accept_foreign_pairing: true
   scan_paired_devices_button: true
 
 # Ajouter ici les blocs cover:, light:, climate: réellement détectés.
-# Pas d'écran OLED pour cette première configuration simplifiée.
+# Copier io-oled-heltec-v3.yaml et hioc-oled-render.h à côté du YAML.
+# Retirer la ligne hioc_oled si le module OLED n'est pas souhaité.
+packages:
+  hioc_oled: !include io-oled-heltec-v3.yaml
+
+# Identifiant déclaré à la compilation ; pas une attestation cryptographique.
+text_sensor:
+  - platform: template
+    name: "Passerelle version HIOC"
+    entity_category: diagnostic
+    lambda: 'return std::string("${hioc_release}");'
+    update_interval: 30s

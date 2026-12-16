@@ -15,12 +15,14 @@ import functools
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import binary_sensor, button, cover, select, switch
+from esphome.components import binary_sensor, button, cover, select, switch, text_sensor
 from esphome.const import (
     CONF_DEVICE_CLASS,
     CONF_DISABLED_BY_DEFAULT,
     CONF_ID,
+    CONF_NAME,
     ENTITY_CATEGORY_CONFIG,
+    ENTITY_CATEGORY_DIAGNOSTIC,
 )
 
 from . import home_io_control_ns
@@ -28,6 +30,7 @@ from .hub_names import CONF_INVERT_POSITION
 from .hub_validators import (
     NAMED_POSITION_FEATURES,
     default_cover_device_class,
+    device_type_name,
     reading_poll_interval_schema,
     validate_status_refresh_interval,
 )
@@ -49,6 +52,7 @@ from .platform_common import (
     warn_if_experimental_kind,
     wire_device_binding,
     CONF_DEVICE_TYPE,
+    CONF_SUBTYPE,
     CONF_HOME_IO_CONTROL_ID,
 )
 
@@ -63,6 +67,8 @@ CONF_STATUS_REFRESH_INTERVAL = "status_refresh_interval"
 CONF_BATTERY = "battery"
 CONF_AUTOMATION_LOCK = "automation_lock"
 CONF_AUTOMATION_LOCK_SENSOR_ID = "_automation_lock_sensor_id"
+CONF_WEB_COVER_KIND_ID = "_web_cover_kind_id"
+CONF_WEB_GROUP_VERIFIED = "web_group_verified"
 
 # Internal config keys for the cover-only companion button IDs (injected by post-validator).
 CONF_FAVORITE_BUTTON_ID = "_favorite_button_id"
@@ -71,6 +77,9 @@ CONF_PARTIAL_BUTTON_ID = "_partial_button_id"
 CONF_PEDESTRIAN_BUTTON_ID = "_pedestrian_button_id"
 
 IOHomeCover = home_io_control_ns.class_("IOHomeCover", cover.Cover, cg.Component)
+IOHomeCoverKindTextSensor = home_io_control_ns.class_(
+    "IOHomeCoverKindTextSensor", text_sensor.TextSensor, cg.Component
+)
 IOHomeCoverSilentSwitch = home_io_control_ns.class_(
     "IOHomeCoverSilentSwitch", switch.Switch, cg.Component
 )
@@ -150,7 +159,15 @@ def travel_speed_select_name(config):
 # and created in to_code() from the same id key. The shared diagnostic sensors are not listed; they
 # come from inject_companion_sensor_ids(), the entities of the opt-in readings (rain, sun level, battery) from
 # inject_reading_companion_ids(). The ID suffixes are Home Assistant entity ids, so they are pinned by the py-tests.
+def _wants_web_cover_kind(config):
+    # A missing type, subtype or usable name must never imply group eligibility.
+    name = config.get(CONF_NAME, "")
+    return bool(name and len(name.encode("utf-8")) <= 95 and
+                CONF_DEVICE_TYPE in config and CONF_SUBTYPE in config)
+
+
 COVER_COMPANIONS = (
+    (CONF_WEB_COVER_KIND_ID, "web_cover_kind", IOHomeCoverKindTextSensor, _wants_web_cover_kind),
     # Named-position buttons (favourite, ventilation, ...): one per position the declared kind has.
     *(
         (config_key, suffix, IOHomeCoverCommandButton, has_feature(NAMED_POSITION_FEATURES[key]))
@@ -171,6 +188,16 @@ COVER_COMPANIONS = (
         _wants_automation_lock_sensor,
     ),
 )
+
+
+def _validate_web_group(config):
+    if config.get(CONF_WEB_GROUP_VERIFIED, False):
+        if (not _wants_web_cover_kind(config)
+                or device_type_name(config[CONF_DEVICE_TYPE]) != "roller_shutter"
+                or config[CONF_SUBTYPE] != 0
+                or config.get(CONF_DEVICE_CLASS) != "shutter"):
+            raise cv.Invalid("web_group_verified requires an explicitly identified roller_shutter subtype 0, class shutter")
+    return config
 
 
 def _inject_companion_ids(config):
@@ -216,9 +243,11 @@ CONFIG_SCHEMA = cv.All(
     .extend({cv.Optional(CONF_BATTERY): cv.boolean})
     .extend({cv.Optional(CONF_AUTOMATION_LOCK): cv.boolean})
     .extend({cv.Optional(CONF_OPTIMISTIC_STATE, default=True): cv.boolean})
+    .extend({cv.Optional(CONF_WEB_GROUP_VERIFIED, default=False): cv.boolean})
     .extend(cv.COMPONENT_SCHEMA),
     validate_device_model,
     _default_device_class,
+    _validate_web_group,
     functools.partial(validate_optional_keys, platform=COVER_PLATFORM),
     deprecated_key(CONF_SILENT, _silent_replacement),
     warn_if_experimental_kind,
@@ -316,5 +345,28 @@ async def to_code(config):
             overrides={CONF_DISABLED_BY_DEFAULT: disabled},
         )
         cg.add(position_button.set_command(getattr(CoverCommand, key)))
+
+    if CONF_WEB_COVER_KIND_ID in config:
+        # Bind the classification to the very same validated cover declaration and sub-device.
+        # No keys, radio address or user-chosen group flag are included in the public value.
+        kind = device_type_name(config[CONF_DEVICE_TYPE]) or "unknown"
+        klass = str(config.get(CONF_DEVICE_CLASS) or "unknown")
+        subtype = config[CONF_SUBTYPE]
+        metadata = await create_companion(
+            config, parent,
+            schema=text_sensor.text_sensor_schema(
+                IOHomeCoverKindTextSensor, entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+            ),
+            new_entity=text_sensor.new_text_sensor,
+            id_key=CONF_WEB_COVER_KIND_ID,
+            name=companion_entity_name(config, "HIOC Cover Kind"),
+            overrides={CONF_DISABLED_BY_DEFAULT: False},
+        )
+        group = "group" if config[CONF_WEB_GROUP_VERIFIED] else "solo"
+        cg.add(metadata.set_declared_kind(
+            f"hioc-cover-v2:{kind}:{subtype}:{klass}:{group}",
+            config[CONF_DEVICE_TYPE], subtype
+        ))
+        cg.add(metadata.set_cover_observation(True))
 
     await create_companion_sensors(config, parent)
