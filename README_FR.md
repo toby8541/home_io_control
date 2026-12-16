@@ -18,6 +18,7 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 - [Versions, mises à jour et retour arrière](docs/fr/mises-a-jour.md)
 - [Diagnostics radio IO](docs/fr/diagnostics-radio.md)
 - [Pilotage local et groupes de volets](docs/fr/pilotage-local.md)
+- [Feuille de route du fork et prise en charge des portails](docs/fr/feuille-de-route.md)
 - [Synchronisation amont](docs/fr/synchronisation-amont.md)
 - [Historique de notre fork](CHANGELOG.md)
 - [Documentation originale](README.md)

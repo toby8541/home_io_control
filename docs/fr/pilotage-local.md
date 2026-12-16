@@ -10,6 +10,8 @@ La passerelle utilise le serveur web ESPHome local en mode quotidien. Elle ne d�
 
 ## Groupe temporaire
 
+**Limite actuelle rc.9 :** la confirmation de l'utilisateur ne constitue pas une exclusion technique des portails, garages et fenêtres. Ne pas les sélectionner ; ne pas utiliser cette fonction sur une installation mixte avant la validation du filtrage strict planifié en [rc.10](feuille-de-route.md#rc10--portails-et-accès).
+
 Sélectionner individuellement les volets dont le mouvement collectif est sûr, après vérification sur place. Ne pas sélectionner portail, garage ou fenêtre. Confirmer la liste entière avant envoi ; les appareils sélectionnés restent dans le groupe même si la recherche les masque. Maximum 12 appareils par série. La série envoie les requêtes une par une, espacées de 1,5 s après réponse, s'arrête au premier échec HTTP et ne réessaie pas automatiquement. Ce délai n'est pas une garantie de fin de transaction radio. Il n'y a pas de groupe persistant, de diffusion radio groupée ni de scénario autonome.
 
 Interrompre la série empêche les envois suivants, sans annuler une requête déjà envoyée ni arrêter un moteur qui bouge. Utiliser son bouton Arrêter ou la commande physique si nécessaire. Une déconnexion annule la suite de la série ; aucun redémarrage automatique. Les sélections sont effacées à la reconnexion. Ne jamais utiliser un groupe pour un mouvement non surveillé avant validation physique.
