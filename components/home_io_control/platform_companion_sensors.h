@@ -77,15 +77,22 @@ class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
             observation = dev.position == closed ? "closed" : "not_closed";
           }
         }
-        this->publish_kind_("seen", observation);
+        // Device-level evidence only, not a command-specific acknowledgement.
+        // Timestamps and counters are boot-local and may wrap; no radio addresses or keys.
+        const std::string evidence = "|" + std::to_string(dev.last_status) + ":" +
+            std::to_string(dev.last_result_at_ms) + ":" +
+            std::to_string(dev.last_result_code) + ":" +
+            std::to_string(dev.exchange_timeout_count) + ":" +
+            std::to_string(dev.exchange_unconfirmed_count);
+        this->publish_kind_("seen", observation, evidence);
       }
     });
   }
 
  protected:
-  void publish_kind_(const char *status, const char *observation) {
+  void publish_kind_(const char *status, const char *observation, const std::string &evidence = {}) {
     const std::string value = this->declared_kind_ + ":" + status +
-        (this->cover_observation_ ? std::string(":") + observation : std::string());
+        (this->cover_observation_ ? std::string(":") + observation : std::string()) + evidence;
     if (value != this->last_metadata_) {
       this->last_metadata_ = value;
       this->publish_state(value);
