@@ -50,3 +50,7 @@ Les fixtures incluent un portail gate_opener sous-type 58. Le composant génère
 ## rc.11
 
 Les deux profils incluent le module OLED local et la fixture copie les deux fichiers nécessaires. Le job oled-render compile et teste le formatage et les limites de pixels sur hôte C++17. La CI ne vérifie pas le panneau, l'alimentation Vext, le bouton ni les échanges radio physiques.
+
+## rc.12
+
+Le job installer-setup teste la préparation hors ligne des fichiers, le choix OLED, les formats, les refus d'écrasement et la sortie sans secrets. La compilation des deux profils standard reste distincte ; ni le flash USB ni la migration réelle ne sont automatisés.

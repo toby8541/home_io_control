@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.12 — développement] — 2026-12-16
+
+- Assistant local scripts/install_io.py : création d'un dossier privé neuf hors du dépôt, profils séparés, choix OLED, identifiants aléatoires, saisie Wi-Fi masquée, aucun flash ni réseau.
+- Modèle quotidien non actif, aucun remplacement des secrets existants ni migration automatique ; guide Windows/Linux et checklist de validation réelle.
+- Contrôle étendu des formats de secrets avec refus des doublons, validation base64 et permissions POSIX ; tests Python dédiés.
+- CI rc.11 : workflow PR complet réussi ; aucun changement du moteur radio. CI rc.12 et essais matériels restent nécessaires.
+
 ## [1.0.0-rc.11 — développement] — 2026-12-16
 
 - Module OLED 128×64 local, six lignes, glyphes bitmap intégrés, version, IPv4, Wi-Fi/API, initialisation/défaut radio et compteur des adresses enregistrées.

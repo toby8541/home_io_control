@@ -2,7 +2,7 @@
 
 Ce guide est prévu pour Home Assistant OS et une Heltec WiFi LoRa 32 V3 / V3.2 / V3.4 avec SX1262 et antenne 868 MHz. Autres cartes : [documentation amont](https://github.com/laberning/home_io_control/blob/main/docs/hardware.md). Cette configuration n'est pas encore testée sur matériel.
 
-Pour la rc.4, suivre aussi [les deux profils et l'assistant de migration TaHoma](migration-tahoma.md). Ne pas activer le serveur web pendant la manipulation des clés.
+Pour la rc.12, commencer par [l'assistant d'installation local](assistant-installation.md) qui prépare les fichiers et les secrets dans un dossier neuf. Suivre aussi [les deux profils et l'assistant de migration TaHoma](migration-tahoma.md). Ne pas activer le serveur web pendant la manipulation des clés.
 
 ## 1. Préparer
 
@@ -25,7 +25,7 @@ openssl rand -hex 24
 ```
 Utiliser les résultats dans cet ordre. Ne pas conserver les textes de remplacement. Le fichier réel secrets.yaml reste local, jamais dans GitHub. Les clés IO sont des identifiants sensibles.
 
-La configuration utilise la branche dev de notre fork pour les essais. Pour reproduire une version testée, remplacer dev par le SHA complet d'un commit validé. Ne pas faire de mise à jour automatique non testée.
+Les profils français actuels épinglent la révision du composant du manifeste release-info.json. Utiliser ensemble les fichiers de la même candidate ; conserver les révisions pour reproduire une installation testée. Ne pas faire de mise à jour automatique non testée.
 
 ## 3. Installer et vérifier la radio
 
@@ -75,4 +75,4 @@ Si un essai échoue, remettre TaHoma sous tension, arrêter Home IO Control pour
 
 ## Publication
 
-Cette candidate ne change pas le moteur radio amont. Avant de promouvoir dev vers stable, vérifier les tests amont, la compilation et les essais ci-dessus. Publier une release propre au fork uniquement après validation, sans secrets ni journaux sensibles.
+Cette candidate conserve la base protocolaire amont ; les adaptations du fork portent notamment sur les métadonnées et le statut local. Avant de promouvoir dev vers stable, vérifier les tests amont, la compilation et les essais ci-dessus. Publier une release propre au fork uniquement après validation, sans secrets ni journaux sensibles.

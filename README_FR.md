@@ -1,6 +1,6 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.11 (16 décembre 2026). Non validée sur matériel.**
+**Version candidate : v1.0.0-rc.12 (16 décembre 2026). Non validée sur matériel.**
 
 Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
 
@@ -8,6 +8,7 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 
 ## Documentation
 
+- [Assistant d'installation local (Windows/Linux)](docs/fr/assistant-installation.md)
 - [Installation française et validation](docs/fr/installation.md)
 - [Configuration Heltec V3 sécurisée](config/examples/heltec-v3-fr.yaml)
 - [Exemple de secrets](config/examples/secrets-fr.yaml.example)

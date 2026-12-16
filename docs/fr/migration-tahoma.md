@@ -27,7 +27,7 @@ Il vérifie uniquement deux formats (6 et 32 caractères hexadécimaux sous form
 
 ## 4. Mode quotidien
 
-Une fois les appareils testés, passer à [heltec-v3-quotidien.yaml](../../config/examples/heltec-v3-quotidien.yaml), conserver les entités réellement configurées et les secrets locaux, copier le module web et son JavaScript. Ajouter les deux secrets web décrits dans [le guide interface](interface-web.md). Les profils de rc.4 épinglent la base radio rc.3 déjà compilée ; la CI teste les sources locales du commit de rc.4. Pour une installation de rc.4 validée, épingler ensuite son SHA exact.
+Une fois les appareils testés, passer à [heltec-v3-quotidien.yaml](../../config/examples/heltec-v3-quotidien.yaml), conserver les entités réellement configurées et les secrets locaux, copier le module web et son JavaScript. Ajouter les deux secrets web décrits dans [le guide interface](interface-web.md). Les profils actuels épinglent le commit du composant indiqué dans release-info.json. L'assistant rc.12 prépare un modèle quotidien non actif : reporter les changements dans le YAML réel, sans remplacer les secrets récupérés ni les appareils configurés.
 
 Ce profil désactive les options de récupération et les boutons de découverte/scan, utilise INFO au lieu de DEBUG et conserve Digest, API chiffrée et OTA native. Ces réglages ne constituent pas une séparation de rôles : des actions natives peuvent rester disponibles à un administrateur ESPHome. Ne pas exposer le serveur ni activer la récupération en parallèle.
 
