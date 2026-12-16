@@ -46,3 +46,7 @@ Les tests Node vérifient les chemins de commande et la sélection groupée ; le
 ## rc.10
 
 Les fixtures incluent un portail gate_opener sous-type 58. Le composant génère les compagnons de classification ; les tests Node couvrent les refus de groupement et la revalidation avant envoi. Pas d'essai matériel ni navigateur dans la CI à ce stade.
+
+## rc.11
+
+Les deux profils incluent le module OLED local et la fixture copie les deux fichiers nécessaires. Le job oled-render compile et teste le formatage et les limites de pixels sur hôte C++17. La CI ne vérifie pas le panneau, l'alimentation Vext, le bouton ni les échanges radio physiques.

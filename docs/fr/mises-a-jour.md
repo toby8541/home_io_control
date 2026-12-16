@@ -37,3 +37,7 @@ Suivre [la procédure de fusion reproductible](synchronisation-amont.md). Une é
 ## rc.10
 
 Les profils épinglent désormais le commit de classification des covers `25078cb72969767641f1ddcb4ff46e786a97d84a` (base protocolaire amont inchangée). Le numéro déclaré est rc.10. Utiliser ensemble profils, interface et composant de la même candidate.
+
+## rc.11
+
+Les profils épinglent le commit d'accesseurs lecture seule `77cc67a4da19d01739710c73633d019bd3bceace` ; utiliser ensemble le profil, le module OLED, son en-tête et le module web rc.11 si applicable. La base protocolaire n'a pas changé.

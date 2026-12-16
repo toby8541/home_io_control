@@ -82,6 +82,18 @@ jobs:
           python-version: "3.12"
       - run: python tests/web/test_check_io_updates.py
 
+  oled-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test OLED formatting and pixel bounds
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tests/web/test_oled_render.cpp -o "$RUNNER_TEMP/test_oled_render"
+          "$RUNNER_TEMP/test_oled_render"
+
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 35

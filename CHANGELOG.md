@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.11 — développement] — 2026-12-16
+
+- Module OLED 128×64 local, six lignes, glyphes bitmap intégrés, version, IPv4, Wi-Fi/API, initialisation/défaut radio et compteur des adresses enregistrées.
+- Veille après cinq minutes sans changement, réveil sur changement ou PRG (uniquement réveil). Aucun secret affiché, aucun nouveau trafic radio.
+- Deux accès lecture seule au registre/état d'initialisation du hub ; aucun changement du protocole. Désactivation du redémarrage lié à l'absence de client API dans les profils.
+- Tests C++ de formatage et limites de rendu, compilation des deux profils avec OLED. Les deux workflows rc.10 ont réussi. Validation physique et rc.11 CI à confirmer.
+
 ## [1.0.0-rc.10 — développement] — 2026-12-16
 
 - Page Portails et accès, sans curseur, commandes individuelles et diagnostics réellement publiés. Axovia 3S io à valider ; ouverture piétonne et éclairage dédié non activés.

@@ -1,0 +1,90 @@
+# Optional local status display for Heltec WiFi LoRa 32 V3 family.
+# Include via packages; requires hioc_hub ID and hioc_release substitution.
+# Pins are those of the upstream Heltec V3 example.
+substitutions:
+  hioc_oled_idle_timeout: 5min
+
+esphome:
+  includes:
+    - hioc-oled-render.h
+
+i2c:
+  id: hioc_oled_i2c
+  sda: 17
+  scl: 18
+  scan: false
+  frequency: 400kHz
+
+power_supply:
+  - id: hioc_oled_supply
+    pin:
+      number: 36
+      inverted: true
+    enable_on_boot: true
+    enable_time: 100ms
+
+globals:
+  - id: hioc_oled_rows
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+
+script:
+  - id: hioc_oled_wake
+    mode: restart
+    then:
+      - lambda: 'id(hioc_oled_display).turn_on();'
+      - delay: ${hioc_oled_idle_timeout}
+      - lambda: 'id(hioc_oled_display).turn_off();'
+
+binary_sensor:
+  - platform: gpio
+    id: hioc_oled_prg
+    internal: true
+    pin:
+      number: 0
+      mode: INPUT_PULLUP
+      inverted: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 40ms
+      - delayed_off: 40ms
+    on_press:
+      - script.execute: hioc_oled_wake
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          const bool wifi_up = wifi::global_wifi_component != nullptr &&
+              wifi::global_wifi_component->is_connected();
+          std::string ip;
+          if (wifi_up) {
+            char address[network::IP_ADDRESS_BUFFER_SIZE];
+            ip = wifi::global_wifi_component->get_ip_addresses()[0].str_to(address);
+          }
+          bool api_up = false;
+          #ifdef USE_API
+          api_up = api::global_api_server != nullptr && api::global_api_server->is_connected();
+          #endif
+          const auto rows = hioc_oled::snapshot("${hioc_release}", wifi_up, ip, api_up,
+              id(hioc_hub).display_radio_initialized(),
+              id(hioc_hub).is_failed() || id(hioc_hub).radio_stopped_responding(),
+              id(hioc_hub).display_registered_count());
+          if (rows != id(hioc_oled_rows)) {
+            id(hioc_oled_rows) = rows;
+            id(hioc_oled_wake).execute();
+          }
+
+display:
+  - platform: ssd1306_i2c
+    id: hioc_oled_display
+    i2c_id: hioc_oled_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    reset_pin: 21
+    update_interval: 1s
+    lambda: |-
+      hioc_oled::draw(id(hioc_oled_rows), [&](int x, int y) {
+        it.draw_pixel_at(x, y, display::COLOR_ON);
+      });

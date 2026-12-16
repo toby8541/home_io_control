@@ -1,4 +1,4 @@
-# Home IO Control — profil de migration privé, v1.0.0-rc.10
+# Home IO Control — profil de migration privé, v1.0.0-rc.11
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
@@ -6,7 +6,7 @@
 # Pour une installation existante, récupérer ensuite l'identité de la passerelle.
 # NE PAS inclure io-web-dashboard.yaml ou tout web_server dans ce profil.
 substitutions:
-  hioc_release: "1.0.0-rc.10"
+  hioc_release: "1.0.0-rc.11"
 
 esphome:
   name: io-homecontrol
@@ -28,6 +28,8 @@ logger:
   level: DEBUG
 
 api:
+  # Ne pas redémarrer si aucun client API (Home Assistant arrêté).
+  reboot_timeout: 0s
   encryption:
     key: !secret io_api_key
 
@@ -39,7 +41,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: 25078cb72969767641f1ddcb4ff46e786a97d84a
+      ref: 77cc67a4da19d01739710c73633d019bd3bceace
 
 spi:
   clk_pin: 9
@@ -47,6 +49,7 @@ spi:
   miso_pin: 11
 
 home_io_control:
+  id: hioc_hub
   cs_pin: 8
   rst_pin: 12
   dio1_pin: 14
@@ -62,7 +65,10 @@ home_io_control:
   scan_paired_devices_button: true
 
 # Ajouter ici les blocs cover:, light:, climate: réellement détectés.
-# Pas d'écran OLED pour cette première configuration simplifiée.
+# Copier io-oled-heltec-v3.yaml et hioc-oled-render.h à côté du YAML.
+# Retirer la ligne hioc_oled si le module OLED n'est pas souhaité.
+packages:
+  hioc_oled: !include io-oled-heltec-v3.yaml
 
 # Identifiant déclaré à la compilation ; pas une attestation cryptographique.
 text_sensor:

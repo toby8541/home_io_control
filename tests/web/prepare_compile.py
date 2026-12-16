@@ -19,7 +19,7 @@ starter = (examples / filename).read_text(encoding="utf-8")
 old = """  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: 25078cb72969767641f1ddcb4ff46e786a97d84a"""
+      ref: 77cc67a4da19d01739710c73633d019bd3bceace"""
 new = """  - source:
       type: local
       path: components"""
@@ -56,7 +56,7 @@ switch:
     io_subtype: 2
 """
 (target / "io-homecontrol.yaml").write_text(starter, encoding="utf-8")
-for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs"):
+for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs", "io-oled-heltec-v3.yaml", "hioc-oled-render.h"):
     shutil.copyfile(examples / filename, target / filename)
 shutil.copytree(root / "components", target / "components")
 values = {

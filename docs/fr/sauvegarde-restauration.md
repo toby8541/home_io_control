@@ -39,3 +39,5 @@ Le dossier de destination doit être absent et son parent privé doit exister. U
 ## Validation
 
 Tests de chiffrement/déchiffrement, refus d'une archive modifiée ou d'une mauvaise phrase, absence de contenu clair dans l'archive, absence d'écrasement, permissions POSIX, chemins interdits et doublons. Ces tests sont réalisés sur fichiers fictifs. Ils ne constituent pas un audit de sécurité ni un test physique de remplacement d'une carte. Pas de sauvegarde automatique des états flash, de Home Assistant, des compteurs 1W ou des dépendances de compilation. Aucun transfert de clé vers le serveur web.
+
+Pour les profils rc.11 utilisant OLED, inclure également `--file io-oled-heltec-v3.yaml --file hioc-oled-render.h` dans la sauvegarde, en plus des autres fichiers réellement utilisés.
