@@ -23,3 +23,7 @@ ESPHome 2026.11.3 : POST /cover/<nom>/set?position=0.45, POST /light/<nom>/turn_
 ## Validation
 
 Tests Node pour les bornes, capacité explicite de position, autorisation locale, chemins et sélection groupée ; la fixture CI compile un volet, une lumière et un interrupteur fictifs. Essais de navigateur et matériel encore requis : curseur avec rafraîchissement SSE, commandes 0/50/100 %, charge on/off, interruption et déconnexion au milieu d'une série, réaction des protections, fonctionnement sans HA et sans Internet. Commencer avec un seul volet, puis deux, et mesurer la stabilité avant d'élargir le groupe.
+
+## rc.13
+
+Autorisation YAML explicite web_group_verified pour chaque volet admissible, web_load_verified pour chaque charge IO ordinaire, en plus du contrôle de session et du compagnon v2. Les équipements inconnus ne reçoivent plus de commande de mouvement dans le tableau de bord, sauf arrêt individuel. Voir [sécurité rc.13](securite-rc13.md). Les API natives ne sont pas restreintes par cette interface.

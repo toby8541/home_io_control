@@ -69,7 +69,7 @@ const IMPORT_CODES=Object.freeze({interior_venetian_blind:1,roller_shutter:2,ver
 const IMPORT_FLAGS=Object.freeze({cover:["low_power","battery","invert_position"],light:["low_power","dimmable"],switch:["low_power"]});
 const SECRET_PATTERN=/(?:[0-9a-f]{32,}|!\s*secret\b|DEVICE KEY BELOW|SYSTEM KEY BELOW|END OF DEVICE KEY|(?:^|\n)\s*(?:system_key|io_system_key|password|api_key|wifi_password|node_id)\s*:)/i;
 export function validDeviceName(name){
-  return typeof name==="string"&&name.length>=1&&name.length<=80&&name===name.trim()&&/^[\p{L}\p{M}\p{N} _.'’()/-]+$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)&&!SECRET_PATTERN.test(name);
+  return typeof name==="string"&&name.length>=1&&name.length<=80&&new TextEncoder().encode(name).length<=80&&name===name.trim()&&/^[\p{L}\p{M}\p{N} _.'’()-]+$/u.test(name)&&! /(?: HIOC (?:Cover|Load) Kind)$/i.test(name)&&/[\p{L}\p{N}]/u.test(name)&&!SECRET_PATTERN.test(name);
 }
 function decodeImportName(s){
   // ESPHome's upstream YAML string escapes some characters that JSON does not.
@@ -80,7 +80,7 @@ function decodeImportName(s){
   }catch{return null}
 }
 function validDraft(d){
-  if(!d||!Object.hasOwn(IMPORT_TYPES,d.platform)||!IMPORT_TYPES[d.platform].includes(d.type)||!validDeviceName(d.name)||!(/^[0-9A-F]{6}$/.test(d.id))||!Number.isInteger(d.subtype)||d.subtype<0||d.subtype>63)return false;
+  if(!d||!Object.hasOwn(IMPORT_TYPES,d.platform)||!IMPORT_TYPES[d.platform].includes(d.type)||!validDeviceName(d.name)||!(/^[0-9A-F]{6}$/.test(d.id))||["000000","FFFFFF"].includes(d.id)||!Number.isInteger(d.subtype)||d.subtype<0||d.subtype>63)return false;
   if(d.model!==undefined&&!(d.model==="rs100_solar"&&d.type==="vertical_exterior_awning"))return false;
   if(!d.flags||Object.keys(d.flags).some(k=>!IMPORT_FLAGS[d.platform].includes(k)||d.flags[k]!==true))return false;
   if(d.flags.dimmable&&d.subtype===58)return false;
@@ -268,10 +268,12 @@ export function coverMetadata(e,entities){
   if(markers.length!==1)return null;
   const marker=markers[0],value=marker.value??marker.state;
   if(typeof value!=="string"||(marker.value!==undefined&&marker.state!==undefined&&marker.value!==marker.state))return null;
-  const m=/^hioc-cover-v1:([a-z_]+):(0|[1-9]\d?):([a-z_]+):(pending|seen|conflict)$/.exec(value);
+  const m=/^hioc-cover-v2:([a-z_]+):(0|[1-9]\d?):([a-z_]+):(group|solo):(pending|seen|conflict):(unknown|moving|closed|not_closed)$/.exec(value);
   if(!m||Number(m[2])>63||!Object.hasOwn(COVER_CLASSES,m[1])||COVER_CLASSES[m[1]]!==m[3])return null;
   if(e.device_class!==undefined&&e.device_class!==m[3])return null;
-  return {type:m[1],subtype:Number(m[2]),klass:m[3],status:m[4]};
+  if(m[5]!=="seen"&&m[6]!=="unknown")return null;
+  if(m[4]==="group"&&(m[1]!=="roller_shutter"||Number(m[2])!==0||m[3]!=="shutter"))return null;
+  return {type:m[1],subtype:Number(m[2]),klass:m[3],group:m[4]==="group",status:m[5],observation:m[6]};
 }
 export function isAccessCover(e,entities){
   const m=coverMetadata(e,entities);
@@ -279,18 +281,34 @@ export function isAccessCover(e,entities){
 }
 export function groupEligible(e,entities){
   const m=coverMetadata(e,entities);
-  return !!m&&m.type==="roller_shutter"&&m.subtype===0&&m.klass==="shutter"&&m.status==="seen"&&category(e)==="equipment"&&!!localCommandPath(e,"stop");
+  return !!m&&m.type==="roller_shutter"&&m.subtype===0&&m.klass==="shutter"&&m.group===true&&m.status==="seen"&&category(e)==="equipment"&&!!localCommandPath(e,"stop");
 }
 export function groupCommandPath(e,action,entities,selected){
-  return selected instanceof Set&&selected.has(e?.id)&&["open","close"].includes(action)&&groupEligible(e,entities)?localCommandPath(e,action):null;
+  return selected instanceof Set&&selected.has(e?.id)&&["open","close"].includes(action)&&groupEligible(e,entities)?localCommandPath(e,action,undefined,false,coverMetadata(e,entities)):null;
 }
+// Read the observed register fields, not the ESPHome discrete cover's assumed-state flag.
+// A cached radio observation is NOT a fresh physical position or a command receipt.
 export function accessState(e,online=true,metadata=null){
-  if(!online||!e||!metadata||metadata.status!=="seen"||e.assumed_state===true)return "État non confirmé";
-  const op=e.current_operation;
-  if(op==="OPENING"||op==="CLOSING")return translateState(op)+" (état publié)";
-  if(e.state==="CLOSED")return "Fermé (état publié)";
-  if(e.state==="OPEN")return "Non fermé (état publié)";
-  return "État inconnu";
+  if(!online||!e||!metadata||metadata.status!=="seen")return "État non confirmé";
+  return {closed:"Fermé (dernière position reçue)",not_closed:"Non fermé (dernière position reçue)",moving:"Mouvement signalé",unknown:"Position inconnue"}[metadata.observation]??"État non confirmé";
+}
+export function loadKindMarkerId(e){
+  const p=entityParts(e?.id);
+  if(!p||!["light","switch"].includes(p.domain))return null;
+  return "text_sensor/"+(p.device?p.device+"/":"")+p.name+" HIOC Load Kind";
+}
+export function loadEligible(e,entities){
+  const id=loadKindMarkerId(e);
+  if(!id||!Array.isArray(entities)||entities.filter(x=>x?.id===e.id).length!==1||category(e)!=="equipment")return false;
+  const markers=entities.filter(x=>x?.id===id);
+  if(markers.length!==1)return false;
+  const marker=markers[0],value=marker.value??marker.state;
+  if(typeof value!=="string"||(marker.value!==undefined&&marker.state!==undefined&&marker.value!==marker.state))return false;
+  const m=/^hioc-load-v1:(light|on_off_switch):(0|[1-9]\d?):seen$/.exec(value);
+  return !!m&&Number(m[2])<=63&&m[1]===(entityParts(e.id).domain==="light"?"light":"on_off_switch");
+}
+export function validatedMovement(metadata){
+  return !!metadata&&metadata.status==="seen"&&Object.hasOwn(COVER_CLASSES,metadata.type)&&COVER_CLASSES[metadata.type]===metadata.klass;
 }
 
 export function explicitPosition(e){
@@ -303,11 +321,11 @@ export function localCommandPath(e,action,percent,authorized=false,metadata=null
   if(!p||category(e)!=="equipment"||e.id.split("/").some(s=>/[\u0000-\u001f\u007f\\?#]/.test(s)))return null;
   const path="/"+e.id.split("/").map(encodeURIComponent).join("/");
   if(p.domain==="cover"){
-    if(["open","close","stop"].includes(action))return metadata?.status==="conflict"&&action!=="stop"?null:path+"/"+action;
-    if(action==="position"&&metadata&&metadata.status==="seen"&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)&&explicitPosition(e)!==null&&Number.isInteger(percent)&&percent>=0&&percent<=100)return path+"/set?position="+String(percent/100);
+    if(["open","close","stop"].includes(action))return action==="stop"||validatedMovement(metadata)?path+"/"+action:null;
+    if(action==="position"&&validatedMovement(metadata)&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)&&explicitPosition(e)!==null&&Number.isInteger(percent)&&percent>=0&&percent<=100)return path+"/set?position="+String(percent/100);
     return null;
   }
-  if(authorized&&["light","switch"].includes(p.domain)&&["turn_on","turn_off"].includes(action))return path+"/"+action;
+  if(authorized===true&&metadata?.loadVerified===true&&["light","switch"].includes(p.domain)&&["turn_on","turn_off"].includes(action))return path+"/"+action;
   return null;
 }
 export function groupCoverTargets(entities,selected){
@@ -344,7 +362,7 @@ function mount(){
   const style=node("style");style.textContent=CSS;document.head.append(style);
   const root=node("main","hioc");
   // Static template only. All data from the device enters through textContent.
-  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="access">Portails et accès</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="radio">Radio IO</button><button type="button" data-page="system">Système</button><button type="button" data-page="migration">Migration</button><button type="button" data-page="manager">Configuration</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><p class="muted">Les groupes sont réservés aux volets roulants de sous-type 0 dont le type déclaré est cohérent et qui ont été vus par la radio depuis le démarrage. Aucun portail, garage, fenêtre ou type inconnu ne peut être sélectionné. Les commandes HTTP acceptées ne prouvent pas le mouvement.</p><div id="hioc-group" class="migration-info"><strong>Groupe temporaire</strong><p id="hioc-group-count" class="muted">0 volet sélectionné</p><div class="controls"><button id="hioc-group-open" type="button">Ouvrir la sélection</button><button id="hioc-group-close" type="button">Fermer la sélection</button><button id="hioc-group-stop" type="button">Interrompre la série</button><button id="hioc-group-clear" type="button">Vider la sélection</button></div><p id="hioc-group-result" role="status" class="muted"></p><p class="muted">Interrompre la série empêche les prochains envois ; cela n’arrête pas un moteur déjà en mouvement. Utiliser Arrêter sur son appareil.</p></div><section id="hioc-devices" class="cards"></section></section><section id="hioc-access-page" hidden><h2>Portails et accès</h2><p class="migration-info">Commandes individuelles uniquement, hors des groupes de volets. Garder la zone de mouvement dégagée et les protections du fabricant actives. Les états publiés ne sont pas une preuve de position physique. Axovia 3S io : compatibilité à valider sur matériel. Ouverture piétonne et éclairage dédié non activés avant validation.</p><div id="hioc-access" class="cards"></div></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-radio-page" hidden><h2>Qualité des communications IO</h2><p class="migration-info">Mesures des entités natives effectivement publiées. Activer les diagnostics souhaités dans Home Assistant si disponibles. Le dernier contact est un âge publié, pas une heure ni une preuve de disponibilité. Aucun sondage radio supplémentaire ni taux de réussite calculé. Les compteurs peuvent repartir à zéro après redémarrage.</p><div id="hioc-radio-summary" class="muted" role="status"></div><div id="hioc-radio" class="cards"></div><p class="muted">Un compteur sans confirmation peut être normal pour certains appareils. Les défauts de protection ne sont pas nécessairement des défauts de la passerelle. Vérifier les retours réels et les journaux privés.</p></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p><h2>Versions et mises à jour</h2><p class="migration-info">Module web 1.0.0-rc.12 (candidat). La version déclarée du firmware est affichée ci-dessus lorsqu’elle est publiée. Pour rechercher une version, utiliser scripts/check_io_updates.py sur un ordinateur de confiance. Aucun accès Internet ni téléchargement de firmware par cette interface. Mettre à jour et revenir en arrière via ESPHome OTA natif, après sauvegarde et validation. Ne jamais flasher un firmware CI.</p><h2>Assistant d’installation</h2><p class="migration-info">La rc.12 fournit scripts/install_io.py sur ordinateur : préparation locale des profils, des fichiers et des secrets dans un dossier neuf. Ne jamais saisir de secret dans cette interface. La migration, la validation ESPHome et le flash restent manuels.</p><h2>Sauvegarde de la passerelle</h2><p class="migration-info">La rc.6 fournit un outil local de sauvegarde chiffrée sur ordinateur : scripts/io_backup.py. Conserver les fichiers ESPHome et les secrets sur un stockage protégé. Aucun import de clé ni de sauvegarde par HTTP. La passerelle ne peut pas vérifier ici l’existence ou la fraîcheur d’une sauvegarde.</p></section><section id="hioc-migration-page" hidden><h2>Remplacer TaHoma</h2><p class="migration-info">Assistant de préparation et de contrôle manuel. Aucune clé à saisir, aucun journal lu et aucune commande radio déclenchée par cette page. Les étapes cochées ne prouvent pas la réussite matérielle. La progression n’est gardée que dans cette page ouverte.</p><div id="hioc-migration"></div></section><section id="hioc-manager-page" hidden><h2>Configurer les équipements IO</h2><p class="migration-info">Importer uniquement le champ message du résultat Scan Paired Devices obtenu dans Home Assistant. Ne jamais coller les journaux ni les clés. Analyse locale, sans transmission ni stockage persistant. Volets, lumières et interrupteurs uniquement pour cette version.</p><label for="hioc-report">Rapport de découverte expurgé</label><textarea id="hioc-report" class="manager-input" autocomplete="off" spellcheck="false" maxlength="65536" placeholder="Roll-call: ..."></textarea><div class="controls"><button type="button" id="hioc-import">Analyser le rapport</button><button type="button" id="hioc-clear-manager">Effacer</button></div><p id="hioc-import-status" class="notice" role="status"></p><div id="hioc-drafts"></div><h3>Configuration YAML à vérifier</h3><p class="muted">N’ajoute rien automatiquement au firmware. Fusionner avec les sections existantes dans ESPHome, puis valider, compiler et installer. Ne jamais dupliquer un appareil ou une section YAML.</p><textarea id="hioc-export" class="manager-input" readonly spellcheck="false" aria-label="Configuration générée"></textarea><button type="button" id="hioc-select-export">Sélectionner le YAML</button></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
+  root.innerHTML='<header><div><div class="eyebrow">Passerelle io-homecontrol</div><h1>Home IO Control</h1><p class="muted">Interface locale · édition française expérimentale</p></div><div id="hioc-status" class="status" role="status">Connexion…</div></header><nav class="nav" aria-label="Navigation"><button type="button" data-page="overview" aria-current="page">Vue générale</button><button type="button" data-page="equipment">Équipements</button><button type="button" data-page="access">Portails et accès</button><button type="button" data-page="diagnostics">Diagnostics</button><button type="button" data-page="radio">Radio IO</button><button type="button" data-page="system">Système</button><button type="button" data-page="migration">Migration</button><button type="button" data-page="manager">Configuration</button></nav><section id="hioc-summary" class="summary" aria-label="Résumé"><div class="tile"><span class="muted">Équipements visibles</span><strong id="hioc-count">—</strong></div><div class="tile"><span class="muted">Diagnostics visibles</span><strong id="hioc-diags">—</strong></div><div class="tile"><span class="muted">Durée de fonctionnement</span><strong id="hioc-uptime">—</strong></div></section><div id="hioc-toolbar" class="toolbar"><input id="hioc-search" type="search" aria-label="Rechercher un équipement" placeholder="Rechercher un équipement ou un capteur"><button id="hioc-reconnect" type="button">Reconnecter</button></div><p id="hioc-notice" class="notice" role="status">En attente des données ESPHome.</p><section id="hioc-equipment-page"><h2>Équipements</h2><p class="muted">Les groupes sont réservés aux volets roulants de sous-type 0 dont le type déclaré est cohérent et qui ont été vus par la radio depuis le démarrage. Aucun portail, garage, fenêtre ou type inconnu ne peut être sélectionné. Les commandes HTTP acceptées ne prouvent pas le mouvement.</p><div id="hioc-group" class="migration-info"><strong>Groupe temporaire</strong><p id="hioc-group-count" class="muted">0 volet sélectionné</p><div class="controls"><button id="hioc-group-open" type="button">Ouvrir la sélection</button><button id="hioc-group-close" type="button">Fermer la sélection</button><button id="hioc-group-stop" type="button">Interrompre la série</button><button id="hioc-group-clear" type="button">Vider la sélection</button></div><p id="hioc-group-result" role="status" class="muted"></p><p class="muted">Interrompre la série empêche les prochains envois ; cela n’arrête pas un moteur déjà en mouvement. Utiliser Arrêter sur son appareil.</p></div><section id="hioc-devices" class="cards"></section></section><section id="hioc-access-page" hidden><h2>Portails et accès</h2><p class="migration-info">Commandes individuelles uniquement, hors des groupes de volets. Garder la zone de mouvement dégagée et les protections du fabricant actives. Les états publiés ne sont pas une preuve de position physique. Axovia 3S io : compatibilité à valider sur matériel. Ouverture piétonne et éclairage dédié non activés avant validation.</p><div id="hioc-access" class="cards"></div></section><section id="hioc-diagnostics-page"><h2>Diagnostics et capteurs</h2><section id="hioc-diagnostics" class="cards"></section></section><section id="hioc-radio-page" hidden><h2>Qualité des communications IO</h2><p class="migration-info">Mesures des entités natives effectivement publiées. Activer les diagnostics souhaités dans Home Assistant si disponibles. Le dernier contact est un âge publié, pas une heure ni une preuve de disponibilité. Aucun sondage radio supplémentaire ni taux de réussite calculé. Les compteurs peuvent repartir à zéro après redémarrage.</p><div id="hioc-radio-summary" class="muted" role="status"></div><div id="hioc-radio" class="cards"></div><p class="muted">Un compteur sans confirmation peut être normal pour certains appareils. Les défauts de protection ne sont pas nécessairement des défauts de la passerelle. Vérifier les retours réels et les journaux privés.</p></section><section id="hioc-system-page" hidden><h2>État de la passerelle</h2><p class="muted system-note">Mesures réelles publiées par ESPHome, actualisées périodiquement. La RAM disponible correspond au tas libre, pas au pourcentage de RAM utilisé lors de la compilation.</p><div id="hioc-system" class="cards system-grid"></div><p class="muted system-note">Aucune commande système ni donnée de clé IO sur cette page. Signal Wi-Fi et signal radio IO sont deux mesures distinctes.</p><h2>Versions et mises à jour</h2><p class="migration-info">Module web 1.0.0-rc.13 (candidat). La version déclarée du firmware est affichée ci-dessus lorsqu’elle est publiée. Pour rechercher une version, utiliser scripts/check_io_updates.py sur un ordinateur de confiance. Aucun accès Internet ni téléchargement de firmware par cette interface. Mettre à jour et revenir en arrière via ESPHome OTA natif, après sauvegarde et validation. Ne jamais flasher un firmware CI.</p><h2>Assistant d’installation</h2><p class="migration-info">La rc.12 fournit scripts/install_io.py sur ordinateur : préparation locale des profils, des fichiers et des secrets dans un dossier neuf. Ne jamais saisir de secret dans cette interface. La migration, la validation ESPHome et le flash restent manuels.</p><h2>Sauvegarde de la passerelle</h2><p class="migration-info">La rc.6 fournit un outil local de sauvegarde chiffrée sur ordinateur : scripts/io_backup.py. Conserver les fichiers ESPHome et les secrets sur un stockage protégé. Aucun import de clé ni de sauvegarde par HTTP. La passerelle ne peut pas vérifier ici l’existence ou la fraîcheur d’une sauvegarde.</p></section><section id="hioc-migration-page" hidden><h2>Remplacer TaHoma</h2><p class="migration-info">Assistant de préparation et de contrôle manuel. Aucune clé à saisir, aucun journal lu et aucune commande radio déclenchée par cette page. Les étapes cochées ne prouvent pas la réussite matérielle. La progression n’est gardée que dans cette page ouverte.</p><div id="hioc-migration"></div></section><section id="hioc-manager-page" hidden><h2>Configurer les équipements IO</h2><p class="migration-info">Importer uniquement le champ message du résultat Scan Paired Devices obtenu dans Home Assistant. Ne jamais coller les journaux ni les clés. Analyse locale, sans transmission ni stockage persistant. Volets, lumières et interrupteurs uniquement pour cette version.</p><label for="hioc-report">Rapport de découverte expurgé</label><textarea id="hioc-report" class="manager-input" autocomplete="off" spellcheck="false" maxlength="65536" placeholder="Roll-call: ..."></textarea><div class="controls"><button type="button" id="hioc-import">Analyser le rapport</button><button type="button" id="hioc-clear-manager">Effacer</button></div><p id="hioc-import-status" class="notice" role="status"></p><div id="hioc-drafts"></div><h3>Configuration YAML à vérifier</h3><p class="muted">N’ajoute rien automatiquement au firmware. Fusionner avec les sections existantes dans ESPHome, puis valider, compiler et installer. Ne jamais dupliquer un appareil ou une section YAML.</p><textarea id="hioc-export" class="manager-input" readonly spellcheck="false" aria-label="Configuration générée"></textarea><button type="button" id="hioc-select-export">Sélectionner le YAML</button></section><footer class="muted">Réseau local uniquement · Les états sont ceux publiés par ESPHome (ils peuvent être estimés en 1W). Aucun journal ni secret affiché. La configuration et l’appairage restent dans ESPHome / Home Assistant.</footer>';
   document.body.replaceChildren(root);
   const $=id=>root.querySelector("#hioc-"+id);
   const entities=new Map();let es=null,connected=false,lastEvent=0,uptime=null,scheduled=null,page="overview",migration=0;let imported=[];const pending=new Set(),selectedCovers=new Set(),authorizedPower=new Set(),positionDrafts=new Map();let batch=null,connectionEpoch=0;
@@ -356,7 +374,7 @@ function mount(){
   function makeCard(e){
     const p=entityParts(e.id),box=node("article","device");box.append(node("div","kind",labels[p.domain]??p.domain),node("h3","",e.name||p.name));
     if(p.device)box.append(node("p","muted",p.device));
-    box.append(node("div","value",stateText(e)));
+    box.append(node("div","value",p.domain==="cover"&&!validatedMovement(coverMetadata(e,[...entities.values()]))?"État non confirmé":stateText(e)));
     const online=active(),busy=pending.has(e.id)||!!batch;
     function control(action,label,disabled=false){
       const b=node("button","",label);b.type="button";b.disabled=disabled;
@@ -364,13 +382,13 @@ function mount(){
     }
     if(category(e)==="equipment"&&p.domain==="cover"){
       const metadata=coverMetadata(e,[...entities.values()]);
-      const v=metadata&&metadata.status==="seen"&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)?explicitPosition(e):null;
+      const v=validatedMovement(metadata)&&metadata.subtype!==58&&!ACCESS_CLASSES.has(metadata.klass)?explicitPosition(e):null;
       if(v!==null){const bar=node("div","bar"),fill=node("span");fill.style.width=v+"%";bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","Position publiée");bar.setAttribute("aria-valuenow",String(v));bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.append(fill);box.append(bar)}
-      box.append(node("p","muted",translateState(e.current_operation??e.state)));
+      if(validatedMovement(metadata))box.append(node("p","muted",translateState(e.current_operation??e.state)));
       const controls=node("div","controls");
       for(const [action,label] of [["open","Ouvrir"],["stop","Arrêter"],["close","Fermer"]]){
         // Stop is always available on a connected card, including during a batch.
-        controls.append(control(action,label,!online||(action!=="stop"&&(busy||metadata?.status==="conflict"))));
+        controls.append(control(action,label,!online||(action!=="stop"&&(busy||!validatedMovement(metadata)))));
       }
       box.append(controls);
       if(v!==null){
@@ -393,16 +411,16 @@ function mount(){
           renderGroupControls();
         });
         label.append(check,node("span","","Inclure dans le groupe de volets"));box.append(label);
-      }else box.append(node("p","control-note","Hors groupe : type, sous-type ou premier contact non vérifié."));
-      if(metadata?.status==="conflict")box.append(node("p","radio-advice","Type IO incohérent : vérifier le YAML et l’appareil."));
-    }else if(category(e)==="equipment"&&["light","switch"].includes(p.domain)){
+      }else box.append(node("p","control-note","Hors groupe : type, contact ou autorisation YAML non vérifiés."));
+      if(!validatedMovement(metadata))box.append(node("p","radio-advice","Type IO non vérifié : mouvement bloqué dans ce tableau de bord. Arrêt individuel possible."));
+    }else if(category(e)==="equipment"&&["light","switch"].includes(p.domain)&&loadEligible(e,[...entities.values()])){
       const label=node("label","control-note"),check=node("input");check.type="checkbox";check.checked=authorizedPower.has(e.id);check.disabled=!online||busy;
-      check.addEventListener("change",()=>{if(check.checked){if(window.confirm("Confirmer que "+p.name+" est un éclairage ou interrupteur de charge ordinaire, pas une fonction technique, de sécurité ou d’appairage."))authorizedPower.add(e.id);else check.checked=false}else authorizedPower.delete(e.id);schedule()});
+      check.addEventListener("change",()=>{if(check.checked){if(active()&&loadEligible(entities.get(e.id),[...entities.values()])&&window.confirm("Confirmer que "+p.name+" est un éclairage ou interrupteur de charge ordinaire, pas une fonction technique, de sécurité ou d’appairage."))authorizedPower.add(e.id);else check.checked=false}else authorizedPower.delete(e.id);schedule()});
       label.append(check,node("span","","Autoriser le pilotage de cette charge (session)"));box.append(label);
       if(authorizedPower.has(e.id)){
         const controls=node("div","controls");controls.append(control("turn_on","Allumer",!online||busy),control("turn_off","Éteindre",!online||busy));box.append(controls);
       }
-    }
+    }else if(["light","switch"].includes(p.domain))box.append(node("p","control-note","Lecture seule : charge non autorisée dans le YAML ou contact non vérifié."));
     return box
   }
   function makeAccessCard(e,all,online){
@@ -418,7 +436,7 @@ function mount(){
     const controls=node("div","controls");
     for(const [action,label] of [["open","Ouvrir"],["stop","Arrêter"],["close","Fermer"]]){
       const b=node("button","",label);b.type="button";
-      b.disabled=!online||(action!=="stop"&&(m?.status!=="seen"||pending.has(e.id)||!!batch));
+      b.disabled=!online||(action!=="stop"&&(!validatedMovement(m)||pending.has(e.id)||!!batch));
       b.addEventListener("click",()=>send(e.id,action));controls.append(b);
     }box.append(controls);
     const group=groupRadioDiagnostics(all).groups.find(g=>g.id===e.id);
@@ -538,6 +556,7 @@ function mount(){
   }
   function pruneGroupSelection(){
     const all=[...entities.values()];
+    for(const id of authorizedPower)if(!loadEligible(entities.get(id),all))authorizedPower.delete(id);
     for(const id of selectedCovers){
       if(!groupEligible(entities.get(id),all)){
         selectedCovers.delete(id);
@@ -561,14 +580,20 @@ function mount(){
     }catch{return false}finally{clearTimeout(timeout)}
   }
   async function send(id,action,percent){
-    const entity=entities.get(id),metadata=coverMetadata(entity,[...entities.values()]);
-    if(isAccessCover(entity,[...entities.values()])&&action!=="stop"&&metadata?.status!=="seen")return;
-    const path=localCommandPath(entity,action,percent,authorizedPower.has(id),metadata);
+    const commandPath=()=>{
+      const entity=entities.get(id),all=[...entities.values()];
+      const metadata=coverMetadata(entity,all)??{loadVerified:loadEligible(entity,all)};
+      return localCommandPath(entity,action,percent,authorizedPower.has(id),metadata);
+    };
+    const epoch=connectionEpoch;
+    let path=commandPath();
     if(!path||!active()||((pending.has(id)||batch)&&action!=="stop"))return;
     if(action!=="stop"){
       const label={open:"Ouvrir",close:"Fermer",position:"Positionner à "+percent+" % ouvert",turn_on:"Allumer",turn_off:"Éteindre"}[action];
       if(!window.confirm(label+" : "+entityParts(id).name+" ?"))return;
     }
+    // Revalidate after confirmation, immediately before dispatch.
+    if(epoch!==connectionEpoch||!active()||!(path=commandPath())||((pending.has(id)||batch)&&action!=="stop"))return;
     // Stop cancels subsequent group dispatches. A separate stop request must
     // not clear a still-pending movement request's guard.
     if(action==="stop"&&batch)batch.cancelled=true;
@@ -593,6 +618,7 @@ function mount(){
     if(!targets.length||targets.length>12)return;
     const names=targets.map(e=>e.name||entityParts(e.id).name);
     if(!window.confirm((action==="open"?"Ouvrir":"Fermer")+" les "+targets.length+" volets sélectionnés ?\n"+names.join("\n")+"\nVérifier que tous les mouvements sont sûrs."))return;
+    if(!active()||batch||pending.size||targets.some(e=>!groupCommandPath(entities.get(e.id),action,[...entities.values()],selectedCovers)))return;
     const job={cancelled:false,epoch:connectionEpoch};batch=job;schedule();
     let accepted=0,failed=0;
     try{

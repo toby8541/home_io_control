@@ -65,3 +65,5 @@ Cette interface ne modifie pas le YAML, n'ajoute pas d'appareils à chaud, ne d�
 - [ ] Vérifier la stabilité radio avant toute promotion vers dev/stable.
 
 Retour arrière : retirer le package hioc_web du YAML puis reflasher via OTA native. La configuration IO et les appairages restent inchangés.
+
+- rc.13 : autorisations explicites YAML des groupes et charges, observations des accès, refus par défaut. Voir [durcissement](securite-rc13.md). Pas de contrôle serveur supplémentaire pour les actions natives.

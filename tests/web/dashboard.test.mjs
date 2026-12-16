@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -159,16 +159,16 @@ test("pilotage : position explicite et bornes de l'API",()=>{
 test("pilotage : autorisation explicite, refus des autres domaines et actions",()=>{
  const s={id:"switch/Lampe"},l={id:"light/Lumière"};
  assert.equal(localCommandPath(s,"turn_on"),null);
- assert.equal(localCommandPath(s,"turn_on",undefined,true),"/switch/Lampe/turn_on");
- assert.equal(localCommandPath(l,"turn_off",undefined,true),"/light/Lumi%C3%A8re/turn_off");
+ assert.equal(localCommandPath(s,"turn_on",undefined,true,{loadVerified:true}),"/switch/Lampe/turn_on");
+ assert.equal(localCommandPath(l,"turn_off",undefined,true,{loadVerified:true}),"/light/Lumi%C3%A8re/turn_off");
  for(const id of ["switch/Recover System Key","switch/Scan Paired","switch/Discover Pair","switch/../x","switch/x?y","switch/x\\y","button/Reboot","lock/Porte","climate/Chauffage"])assert.equal(localCommandPath({id},"turn_on",undefined,true),null);
  assert.equal(localCommandPath(s,"toggle",undefined,true),null);
  assert.equal(localCommandPath(s,"position",50,true),null);
 });
 
-const mkCover=(id,type,subtype,klass,status="seen")=>{
+const mkCover=(id,type,subtype,klass,status="seen",group=type==="roller_shutter"&&subtype===0,observation=status==="seen"?"not_closed":"unknown")=>{
  const cover={id,position:0.5,state:"OPEN"};
- const value="hioc-cover-v1:"+type+":"+subtype+":"+klass+":"+status;
+ const value="hioc-cover-v2:"+type+":"+subtype+":"+klass+":"+(group?"group":"solo")+":"+status+":"+observation;
  return [cover,{id:coverKindMarkerId(cover),value,state:value}];
 };
 test("groupes : seule une identité de volet roulant explicitement typée et vue est admissible",()=>{
@@ -203,9 +203,9 @@ test("groupes : identité exacte, ambiguïté, perte de métadonnée et revalida
  assert.equal(groupEligible(a,[a,ma,ma]),false);
  assert.equal(groupEligible(a,[a,a,ma]),false);
  assert.equal(groupEligible({...a,device_class:"gate"},[{...a,device_class:"gate"},ma]),false);
- assert.equal(groupEligible(a,[a,{...ma,state:"hioc-cover-v1:gate_opener:58:gate:seen"}]),false);
+ assert.equal(groupEligible(a,[a,{...ma,state:"hioc-cover-v2:gate_opener:58:gate:solo:seen:not_closed"}]),false);
  assert.equal(groupCommandPath(a,"open",[a,ma],selected),"/cover/Salon/Volet/open");
- const updated={...ma,value:"hioc-cover-v1:roller_shutter:0:shutter:conflict",state:"hioc-cover-v1:roller_shutter:0:shutter:conflict"};
+ const updated={...ma,value:"hioc-cover-v2:roller_shutter:0:shutter:group:conflict:unknown",state:"hioc-cover-v2:roller_shutter:0:shutter:group:conflict:unknown"};
  assert.equal(groupCommandPath(a,"open",[a,updated],selected),null);
  assert.equal(groupCommandPath(a,"open",[a],selected),null);
 });
@@ -215,12 +215,44 @@ test("accès : aucune position ni état physique inventé",()=>{
  assert.equal(localCommandPath(g,"position",50,false,m),null);
  assert.equal(localCommandPath(g,"open",undefined,false,m),"/cover/Portail%20Axovia/open");
  assert.equal(localCommandPath(g,"stop",undefined,false,m),"/cover/Portail%20Axovia/stop");
- assert.equal(accessState(g,true,m),"Non fermé (état publié)");
- assert.equal(accessState({...g,state:"CLOSED"},true,m),"Fermé (état publié)");
- assert.equal(accessState({...g,current_operation:"OPENING"},true,m),"Ouverture (état publié)");
- assert.equal(accessState({...g,assumed_state:true},true,m),"État non confirmé");
+ assert.equal(accessState(g,true,m),"Non fermé (dernière position reçue)");
+ assert.equal(accessState({...g,state:"CLOSED"},true,m),"Non fermé (dernière position reçue)");
+ assert.equal(accessState(g,true,{...m,observation:"closed"}),"Fermé (dernière position reçue)");
+ assert.equal(accessState({...g,current_operation:"OPENING"},true,{...m,observation:"moving"}),"Mouvement signalé");
+ assert.equal(accessState({...g,assumed_state:true},true,m),"Non fermé (dernière position reçue)");
  assert.equal(accessState(g,false,m),"État non confirmé");
  assert.equal(accessState(g,true,{...m,status:"pending"}),"État non confirmé");
- assert.equal(accessState({...g,state:"UNKNOWN"},true,m),"État inconnu");
+ assert.equal(accessState({...g,state:"UNKNOWN"},true,{...m,observation:"unknown"}),"Position inconnue");
  assert.equal(localCommandPath(g,"open",undefined,false,{...m,status:"conflict"}),null);
+});
+
+test("rc13: unknown covers and v1 metadata are fail-closed, stop remains",()=>{
+ const e={id:"cover/Portail inconnu",position:0.5};
+ assert.equal(localCommandPath(e,"open"),null);
+ assert.equal(localCommandPath(e,"close"),null);
+ assert.equal(localCommandPath(e,"stop"),"/cover/Portail%20inconnu/stop");
+ const [s,ms]=mkCover("cover/Volet","roller_shutter",0,"shutter","seen",false);
+ assert.equal(groupEligible(s,[s,ms]),false);
+ assert.equal(groupEligible(s,[s,{...ms,value:"hioc-cover-v1:roller_shutter:0:shutter:seen",state:"hioc-cover-v1:roller_shutter:0:shutter:seen"}]),false);
+ assert.equal(validatedMovement(coverMetadata(s,[s,ms])),true);
+ const [g,mg]=mkCover("cover/Gate","gate_opener",58,"gate","seen",true);
+ assert.equal(coverMetadata(g,[g,mg]),null);
+});
+test("rc13: only firmware opted-in loads can be authorized in the session",()=>{
+ const s={id:"switch/Salon/Lampe"}, tech={id:"switch/Salon/Operation silencieuse"};
+ const value="hioc-load-v1:on_off_switch:2:seen";
+ const ms={id:loadKindMarkerId(s),value,state:value};
+ assert.equal(loadEligible(s,[s,ms]),true);
+ assert.equal(loadEligible(tech,[tech,ms]),false);
+ assert.equal(loadEligible(s,[s,ms,ms]),false);
+ assert.equal(loadEligible(s,[s,{...ms,state:"hioc-load-v1:on_off_switch:2:pending"}]),false);
+ assert.equal(loadEligible(s,[s,{...ms,value:"hioc-load-v1:light:2:seen",state:"hioc-load-v1:light:2:seen"}]),false);
+ assert.equal(localCommandPath(s,"turn_on",undefined,true),null);
+ assert.equal(localCommandPath(s,"turn_on",undefined,true,{loadVerified:loadEligible(s,[s,ms])}),"/switch/Salon/Lampe/turn_on");
+ assert.equal(localCommandPath(s,"turn_on",undefined,true,{loadVerified:loadEligible(s,[s])}),null);
+});
+test("rc13: reject path and reserved diagnostic names from imports",()=>{
+ for(const n of ["Salon/Volet","Volet HIOC Cover Kind","Lampe HIOC Load Kind","é".repeat(50)])assert.equal(validDeviceName(n),false);
+ const d=parseScanReport(scanFixture).devices[1].draft;
+ for(const id of ["000000","FFFFFF"])assert.equal(generateDeviceYaml([{...d,id}]),null);
 });

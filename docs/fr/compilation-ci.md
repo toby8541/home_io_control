@@ -54,3 +54,7 @@ Les deux profils incluent le module OLED local et la fixture copie les deux fich
 ## rc.12
 
 Le job installer-setup teste la préparation hors ligne des fichiers, le choix OLED, les formats, les refus d'écrasement et la sortie sans secrets. La compilation des deux profils standard reste distincte ; ni le flash USB ni la migration réelle ne sont automatisés.
+
+## rc.13
+
+Tests de non-régression des autorisations, contrôle des profils et secrets suivis, pip-audit et workflow CodeQL sur la branche candidate. Les résultats sont à vérifier dans Actions ; pas de test physique ni de garantie de sécurité complète.

@@ -31,3 +31,7 @@ Ce filtrage appartient au tableau de bord, pas à l'API native ESPHome, qui rest
 ## Validation
 
 Tests Node sur associations, refus, données manquantes, contradictions, revalidation et états. Les deux profils CI incluent un portail synthétique. Essais de navigateur et physiques requis : voir [feuille de route](feuille-de-route.md). Vérifier sur l'Axovia les retours d'état, les protections fabricant, les télécommandes physiques, le fonctionnement hors Internet et sans TaHoma, puis l'absence de mouvement lors d'une commande groupée de volets. Toujours effectuer les essais sous surveillance, zone dégagée ; conserver TaHoma et la commande physique comme recours. Aucune compatibilité Axovia déclarée à ce stade.
+
+## Durcissement rc.13
+
+Le compagnon v2 remplace v1, les groupes nécessitent web_group_verified: true dans le YAML d'un volet roulant de sous-type 0 vérifié physiquement. Les accès affichent la dernière observation du registre non optimiste, pas une preuve d'état actuel. Voir [sécurité rc.13](securite-rc13.md) pour les limites et la nouvelle procédure.

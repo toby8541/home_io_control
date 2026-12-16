@@ -27,7 +27,10 @@ UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, uni
 def validate(path):
     try:
         # Open once and inspect the opened file, not a separate path stat.
-        with Path(path).open("rb") as handle:
+        path = Path(path)
+        if path.is_symlink() or not path.is_file():
+            return False, ["Fichier non ordinaire ou lien symbolique refusé."]
+        with path.open("rb") as handle:
             info = os.fstat(handle.fileno())
             if not stat.S_ISREG(info.st_mode):
                 return False, ["Fichier non ordinaire."]

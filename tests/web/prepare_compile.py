@@ -19,7 +19,7 @@ starter = (examples / filename).read_text(encoding="utf-8")
 old = """  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: 77cc67a4da19d01739710c73633d019bd3bceace"""
+      ref: 1404f8d6906daadd44532c43ef1431f55cca1f9f"""
 new = """  - source:
       type: local
       path: components"""
@@ -33,6 +33,7 @@ cover:
     io_device_id: "FEEB1E"
     io_device_type: "roller_shutter"
     io_subtype: 0
+    web_group_verified: true
 
   - platform: home_io_control
     name: "CI Test Gate"
@@ -47,6 +48,7 @@ light:
     io_device_id: "FEEB20"
     io_device_type: "light"
     io_subtype: 0
+    web_load_verified: true
 
 switch:
   - platform: home_io_control
@@ -54,6 +56,7 @@ switch:
     io_device_id: "FEEB21"
     io_device_type: "on_off_switch"
     io_subtype: 2
+    web_load_verified: true
 """
 (target / "io-homecontrol.yaml").write_text(starter, encoding="utf-8")
 for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs", "io-oled-heltec-v3.yaml", "hioc-oled-render.h"):

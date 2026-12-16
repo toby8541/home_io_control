@@ -1,6 +1,6 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.12 (16 décembre 2026). Non validée sur matériel.**
+**Version candidate : v1.0.0-rc.13 (16 décembre 2026). Non validée sur matériel.**
 
 Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
 
@@ -22,6 +22,7 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 - [Feuille de route du fork et prise en charge des portails](docs/fr/feuille-de-route.md)
 - [Portails et accès (Axovia à valider)](docs/fr/portails.md)
 - [Écran OLED Heltec V3](docs/fr/ecran-oled.md)
+- [Durcissement sécurité et pilotage rc.13](docs/fr/securite-rc13.md)
 - [Synchronisation amont](docs/fr/synchronisation-amont.md)
 - [Historique de notre fork](CHANGELOG.md)
 - [Documentation originale](README.md)

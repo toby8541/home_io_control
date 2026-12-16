@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.13 — développement] — 2026-12-16
+
+- Métadonnées cover v2, refus des mouvements non identifiés (arrêt individuel conservé), autorisation YAML explicite des groupes et charges, observations non optimistes des accès.
+- Contrôles de sélection et d'envoi renforcés, import de noms/adresses plus strict, tests dédiés. Filtrage navigateur uniquement ; API native inchangée.
+- cryptography épinglée, pip-audit, contrôles des profils et CodeQL candidat. CI rc.12 entièrement réussie ; rc.13 à vérifier.
+- Suivi radio corrélé, stabilité et validation physique restent à faire.
+
 ## [1.0.0-rc.12 — développement] — 2026-12-16
 
 - Assistant local scripts/install_io.py : création d'un dossier privé neuf hors du dépôt, profils séparés, choix OLED, identifiants aléatoires, saisie Wi-Fi masquée, aucun flash ni réseau.
