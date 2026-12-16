@@ -58,3 +58,7 @@ Le job installer-setup teste la préparation hors ligne des fichiers, le choix O
 ## rc.13
 
 Tests de non-régression des autorisations, contrôle des profils et secrets suivis, pip-audit et workflow CodeQL sur la branche candidate. Les résultats sont à vérifier dans Actions ; pas de test physique ni de garantie de sécurité complète.
+
+## rc.14
+
+Tests de télémétrie, âge des statuts et suivi non corrélé. Validation du module OLED sans rafraîchissement périodique par les deux compilations. Les tests navigateur et la consommation dynamique restent à faire.

@@ -33,7 +33,9 @@ script:
   - id: hioc_oled_wake
     mode: restart
     then:
-      - lambda: 'id(hioc_oled_display).turn_on();'
+      - lambda: |-
+          if (!id(hioc_oled_display).is_on()) id(hioc_oled_display).turn_on();
+          id(hioc_oled_display).update();
       - delay: ${hioc_oled_idle_timeout}
       - lambda: 'id(hioc_oled_display).turn_off();'
 
@@ -53,7 +55,7 @@ binary_sensor:
       - script.execute: hioc_oled_wake
 
 interval:
-  - interval: 1s
+  - interval: 2s
     then:
       - lambda: |-
           const bool wifi_up = wifi::global_wifi_component != nullptr &&
@@ -83,7 +85,8 @@ display:
     model: "SSD1306 128x64"
     address: 0x3C
     reset_pin: 21
-    update_interval: 1s
+    # Refresh only on changed content or explicit wake (no idle I2C frame writes).
+    update_interval: never
     lambda: |-
       hioc_oled::draw(id(hioc_oled_rows), [&](int x, int y) {
         it.draw_pixel_at(x, y, display::COLOR_ON);

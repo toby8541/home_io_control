@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement} from "../../config/examples/io-web-dashboard.mjs";
+import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement, splitEvidence, evidenceFor, statusAge, evidenceChanges, trackingText} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -255,4 +255,32 @@ test("rc13: reject path and reserved diagnostic names from imports",()=>{
  for(const n of ["Salon/Volet","Volet HIOC Cover Kind","Lampe HIOC Load Kind","é".repeat(50)])assert.equal(validDeviceName(n),false);
  const d=parseScanReport(scanFixture).devices[1].draft;
  for(const id of ["000000","FFFFFF"])assert.equal(generateDeviceYaml([{...d,id}]),null);
+});
+
+test("rc14: validate boot-local telemetry and reject malformed suffix",()=>{
+ const [g,m]=mkCover("cover/Portail","gate_opener",58,"gate");
+ const value=m.value+"|12000:11000:2:5:6";
+ const evidence={stamp:12000,errorAt:11000,code:2,timeouts:5,unconfirmed:6};
+ assert.deepEqual(evidenceFor(g,[g,{...m,value,state:value}]),evidence);
+ assert.equal(evidenceFor(g,[g,m]),null);
+ for(const tail of ["","4294967296:0:0:0:0","1:1:256:0:0","1:1:1:65536:0","1:1:1:0:0|extra","01:1:1:0:0"])assert.equal(splitEvidence(m.value+"|"+tail),null);
+ const s={id:"switch/Lampe"},v="hioc-load-v1:on_off_switch:2:seen|12000:11000:2:5:6";
+ assert.deepEqual(evidenceFor(s,[s,{id:loadKindMarkerId(s),value:v,state:v}]),evidence);
+});
+test("rc14: age does not invent a current status or survive ambiguous wrap",()=>{
+ assert.equal(statusAge(12000,20),8);
+ assert.equal(statusAge(12999,12),0);
+ for(const pair of [[0,100],[12000,null],[12000,10],[12000,4294968],[12000,-1]])assert.equal(statusAge(...pair),null);
+});
+test("rc14: HTTP acceptance, unrelated observations and timeout remain unconfirmed",()=>{
+ const baseline={stamp:1,errorAt:0,code:0,timeouts:65535,unconfirmed:0};
+ assert.deepEqual(evidenceChanges(baseline,{stamp:2,errorAt:3,code:1,timeouts:0,unconfirmed:1}),{status:true,error:true,timeout:true,unconfirmed:true});
+ assert.deepEqual(evidenceChanges(null,baseline),{status:false,error:false,timeout:false,unconfirmed:false});
+ const flags={status:false,error:false,timeout:false,unconfirmed:false};
+ const r={http:"accepted",baseline,flags,until:30000,epoch:2};
+ assert.match(trackingText(r,100,2,true),/HTTP accepté.*observation radio en cours.*exécution non confirmée/);
+ assert.match(trackingText({...r,flags:{...flags,status:true}},100,2,true),/non corrélé.*exécution non confirmée/);
+ assert.match(trackingText(r,30000,2,true),/suivi clos/);
+ assert.match(trackingText(r,100,3,true),/suivi clos/);
+ assert.match(trackingText({...r,http:"uncertain",baseline:null},100,2,true),/HTTP non confirmé.*télémétrie initiale absente/);
 });

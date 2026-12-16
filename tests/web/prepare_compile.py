@@ -19,7 +19,7 @@ starter = (examples / filename).read_text(encoding="utf-8")
 old = """  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: 1404f8d6906daadd44532c43ef1431f55cca1f9f"""
+      ref: e303b9ae107dfcb716156aeef9052ec25f8b2cee"""
 new = """  - source:
       type: local
       path: components"""

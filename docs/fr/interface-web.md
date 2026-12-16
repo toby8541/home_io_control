@@ -67,3 +67,5 @@ Cette interface ne modifie pas le YAML, n'ajoute pas d'appareils à chaud, ne d�
 Retour arrière : retirer le package hioc_web du YAML puis reflasher via OTA native. La configuration IO et les appairages restent inchangés.
 
 - rc.13 : autorisations explicites YAML des groupes et charges, observations des accès, refus par défaut. Voir [durcissement](securite-rc13.md). Pas de contrôle serveur supplémentaire pour les actions natives.
+
+- rc.14 : suivi des commandes et optimisation des cartes, observations radio non corrélées, données périmées. Voir [performances](performances-rc14.md).

@@ -1,4 +1,4 @@
-# Home IO Control — profil quotidien, v1.0.0-rc.13
+# Home IO Control — profil quotidien, v1.0.0-rc.14
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
@@ -7,7 +7,7 @@
 # Après migration et validation, copier les deux fichiers io-web-dashboard.* à côté de ce YAML.
 # Ne jamais activer la récupération ou l'appairage en même temps que ce serveur HTTP.
 substitutions:
-  hioc_release: "1.0.0-rc.13"
+  hioc_release: "1.0.0-rc.14"
 
 esphome:
   name: io-homecontrol
@@ -42,7 +42,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: 1404f8d6906daadd44532c43ef1431f55cca1f9f
+      ref: e303b9ae107dfcb716156aeef9052ec25f8b2cee
 
 spi:
   clk_pin: 9

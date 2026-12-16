@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.14 — développement] — 2026-12-16
+
+- Réconciliation des cartes visibles, conservation des éléments inchangés, arrêt des rendus de pages cachées, horloge monotone et masquage des données périmées lors d'une déconnexion.
+- OLED actualisé lors d'un changement ou d'un réveil, échantillonnage 2 s, aucune écriture périodique en veille.
+- Compagnons enrichis des horodatages et compteurs réels du registre, âge des observations d'accès, journal borné des commandes HTTP et observations radio non corrélées. Pas d'accusé radio spécifique ni de retry automatique.
+- Les 28 jobs rc.13 ont réussi, y compris les analyses CodeQL ; détail des alertes non consulté. CI rc.14 et essais navigateur/matériels à vérifier.
+
 ## [1.0.0-rc.13 — développement] — 2026-12-16
 
 - Métadonnées cover v2, refus des mouvements non identifiés (arrêt individuel conservé), autorisation YAML explicite des groupes et charges, observations non optimistes des accès.

@@ -35,3 +35,7 @@ La version est déclarée à la compilation. L'écran n'affiche pas de clé IO, 
 ## Continuité et validation
 
 Les deux profils désactivent le redémarrage ESPHome lié à l'absence de client API (api.reboot_timeout: 0s), pour éviter un reboot périodique lorsque HA est arrêté. Les réglages de reconnexion Wi-Fi restent inchangés ; tester les coupures réseau prolongées. La CI teste les formats, états de défaut, absence d'IP invalide et limites des pixels, puis compile les deux profils. Pas de vérification physique de l'écran à ce stade. À réception de la Heltec : connecter l'antenne, vérifier le démarrage, l'adresse IP, les six lignes, la veille, le réveil PRG, la coupure de HA, la coexistence I2C/SPI et la communication IO. Comparer les mesures avec le tableau de bord. Ne pas tester un défaut en débranchant l'antenne sous tension.
+
+## rc.14
+
+Échantillonnage des états toutes les deux secondes ; mise à jour SSD1306 seulement lors d'un changement ou d'un réveil. La veille reste de cinq minutes et Vext reste alimentée. Voir [performances](performances-rc14.md).

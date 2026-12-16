@@ -27,3 +27,7 @@ Tests Node pour les bornes, capacité explicite de position, autorisation locale
 ## rc.13
 
 Autorisation YAML explicite web_group_verified pour chaque volet admissible, web_load_verified pour chaque charge IO ordinaire, en plus du contrôle de session et du compagnon v2. Les équipements inconnus ne reçoivent plus de commande de mouvement dans le tableau de bord, sauf arrêt individuel. Voir [sécurité rc.13](securite-rc13.md). Les API natives ne sont pas restreintes par cette interface.
+
+## rc.14
+
+Journal de session borné à 32 requêtes. Les observations postérieures ne confirment pas individuellement l'exécution radio. Voir [suivi des commandes](performances-rc14.md).
