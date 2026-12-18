@@ -2,7 +2,7 @@ name: Heltec V3 firmware CI
 
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3]
     paths:
       - "components/**"
       - "config/examples/**"
@@ -151,6 +151,8 @@ jobs:
       - run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic tests/web/test_gate_auto_close_followup.cpp -o "$RUNNER_TEMP/test_gate_followup"
           "$RUNNER_TEMP/test_gate_followup"
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -pthread tests/web/test_local_web_metadata.cpp -o "$RUNNER_TEMP/test_local_web_metadata"
+          "$RUNNER_TEMP/test_local_web_metadata"
 
   browser:
     strategy:

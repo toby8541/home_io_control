@@ -76,3 +76,7 @@ Pour les portails explicitement configurés avec ce suivi, la direction de ferme
 
 Essai sous surveillance : conserver la fermeture automatique moteur de 10 s, ouvrir depuis HA, laisser le moteur terminer son cycle, observer le début du suivi, les rapports de mouvement et la fermeture réellement reçue. Répéter depuis la télécommande. Vérifier les écarts entre les rapports et les compteurs d'échanges ; ne pas multiplier les cycles si la réception est mauvaise. L'interface locale et HA doivent rester cohérents. En cas d'anomalie revenir à la configuration privée rc.16 sauvegardée. Aucun appairage ou changement de clé nécessaire.
 
+
+## Métadonnées locales (rc.18)
+
+La rc.18 conserve le suivi automatique rc.17 sans changer les sondages radio. Les marqueurs techniques sont internes à ESPHome ; la page locale authentifiée lit leur snapshot toutes les 3 s lorsque visible. Voir [mise à jour conjointe](metadonnees-locales-rc18.md).

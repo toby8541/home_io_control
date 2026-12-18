@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.18 — développement] — 2026-12-18
+
+- Les marqueurs HIOC Cover Kind et HIOC Load Kind deviennent des entités internes ; les contrôles natifs et les autres diagnostics Home Assistant restent inchangés.
+- Snapshot JSON en lecture seule sur le serveur web ESPHome ESP32 authentifié, sans exposer l'ensemble des entités internes. Le module web local le lit toutes les 3 s lorsque la page est visible, sans interrogation radio supplémentaire.
+- Refus des nouvelles commandes de mouvement, de charge et de groupe si les métadonnées sont absentes ou invalides ; arrêt individuel disponible tant que le flux natif est connecté. Les états et observations ne sont pas une preuve de mouvement.
+- Mettre à jour ensemble le composant et le module web. Pas de modification du suivi radio rc.17. Tests hôtes, CI et validation matérielle requis.
+
 ## [1.0.0-rc.17 — développement] — 2026-12-18
 
 - Sur le portail Axovia 3S io testé en rc.16, le suivi natif manquait parfois l'arrêt complètement ouvert et les lectures en mouvement s'espaçaient ; un retour de fermeture automatique pouvait rester affiché à l'arrêt pendant le mouvement.
