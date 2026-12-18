@@ -13,6 +13,7 @@ Mise à jour : 2026-12-18. Objectif : remplacer TaHoma sur les équipements IO c
 | 1.0.0-rc.14 | Performances, données périmées et suivi radio | 28 jobs CI réussis |
 | 1.0.0-rc.15 | Tests navigateur, restauration, validation physique | Simulateur et protocole développés, CI et essais à vérifier |
 | 1.0.0-rc.16 | Suivi natif borné de la fermeture automatique Axovia | Prototype YAML testé ; CI et essais du composant natif requis |
+| 1.0.0-rc.17 | Suivi dès le mouvement observé et direction de fermeture automatique | Tests de politique ; CI et essais matériels requis |
 | 1.0.0 | Version stable | Conditionnée aux essais réels, dont Axovia 3S io |
 
 ## rc.10 — Portails et accès

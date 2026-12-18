@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.17 — développement] — 2026-12-18
+
+- Sur le portail Axovia 3S io testé en rc.16, le suivi natif manquait parfois l'arrêt complètement ouvert et les lectures en mouvement s'espaçaient ; un retour de fermeture automatique pouvait rester affiché à l'arrêt pendant le mouvement.
+- La fenêtre opt-in existante s'arme dès un rapport fiable d'ouverture en cours, d'ouverture complète ou de fermeture avec originateur de cycle automatique. Lecture seule au plus toutes les 5 s si les rapports ordinaires sont trop anciens, y compris pendant le mouvement. Une seule fenêtre par cycle, fermée ou expirée ; nouvelle fenêtre seulement après fermeture observée.
+- Pour un portail de sous-type 58 non optimiste avec le suivi activé, un rapport fiable en mouvement vers la fermeture, sans position courante et avec originateur de cycle automatique dans le même rapport, peut afficher la fermeture en cours. Aucun pourcentage estimé, aucune nouvelle commande de mouvement ni minuterie moteur.
+- Tests hôtes de la politique étendus au cas où l'ouverture complète n'est pas vue, aux rapports ordinaires, à l'expiration, à l'inversion et au rebouclage de l'horloge. Compilation CI et réception matérielle rc.17 requises ; rc.16 conservée pour le retour arrière.
+
 ## [1.0.0-rc.16 — développement] — 2026-12-18
 
 - Option native opt-in `gate_auto_close_followup: 60s` pour portail de sous-type 58, classe gate, sans état optimiste. Fenêtre de 15 à 120 s, sondage en lecture seule au plus toutes les 5 s à l'arrêt, sans doubler le suivi de mouvement existant.

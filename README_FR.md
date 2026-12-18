@@ -1,6 +1,6 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.16 (18 décembre 2026). CI et validation matérielle requises.**
+**Version candidate : v1.0.0-rc.17 (18 décembre 2026). CI et validation matérielle requises.**
 
 Nouveauté : suivi borné de la fermeture automatique des portails IO de sous-type 58, en lecture seule. Voir [configuration des portails](docs/fr/portails.md#suivi-de-fermeture-automatique-rc16).
 

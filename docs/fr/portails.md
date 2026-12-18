@@ -62,3 +62,17 @@ Après observation radio d'une ouverture complète à l'arrêt, la passerelle ou
 5. Retour arrière : restaurer la configuration rc.15 sauvegardée et ses fichiers, puis valider/compiler/installer. Ne pas effacer l'appairage ni réinitialiser les moteurs.
 
 La RC.16 ne change ni le classement web des accès, ni les commandes, ni l'appairage. L'intervalle de suivi n'est pas une fonction de sécurité.
+
+
+## Suivi amélioré rc.17
+
+Le test natif rc.16 sur l'Axovia a montré que l'arrêt complètement ouvert pouvait ne jamais être reçu avant la fermeture. La fenêtre de suivi n'était alors pas armée. L'originator `automatic_cycle(0xFE)` est apparu pendant la fermeture, avec position courante inconnue et cible fermée, sans direction affichée.
+
+La configuration rc.16 reste inchangée (`gate_auto_close_followup: 60s`, `optimistic_state: false`, `status_refresh_interval: 1min`). La durée est désormais comptée à partir du premier rapport fiable d'ouverture en cours, d'ouverture complète ou, en l'absence de ces rapports, d'une fermeture en cours avec originator de cycle automatique. Un accusé de commande immédiat ou un arrêt synthétique ne constitue pas un tel rapport.
+
+Pendant la fenêtre, une lecture supplémentaire peut être mise en file si aucun statut récent n'a été reçu depuis au moins 5 s ; les lectures natives de mouvement restent prioritaires. La fenêtre ne repart pas à chaque mouvement ou rapport et expire même si le portail ne se ferme pas. Une fermeture observée autorise un nouveau cycle. Les 5 s ne garantissent pas la réception (radio, interférences et réessais peuvent retarder une lecture).
+
+Pour les portails explicitement configurés avec ce suivi, la direction de fermeture peut être affichée quand un même rapport fiable indique mouvement, cible fermée et originator de cycle automatique alors que la position actuelle est inconnue. Ce n'est pas un capteur de position supplémentaire. L'état fermé n'est pas déduit du temps écoulé ; conserver les protections et l'observation physique.
+
+Essai sous surveillance : conserver la fermeture automatique moteur de 10 s, ouvrir depuis HA, laisser le moteur terminer son cycle, observer le début du suivi, les rapports de mouvement et la fermeture réellement reçue. Répéter depuis la télécommande. Vérifier les écarts entre les rapports et les compteurs d'échanges ; ne pas multiplier les cycles si la réception est mauvaise. L'interface locale et HA doivent rester cohérents. En cas d'anomalie revenir à la configuration privée rc.16 sauvegardée. Aucun appairage ou changement de clé nécessaire.
+
