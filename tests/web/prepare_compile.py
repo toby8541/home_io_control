@@ -1,5 +1,6 @@
 """Build an isolated CI fixture from the real Heltec starter and web package."""
 import base64
+import json
 import secrets
 import shutil
 import sys
@@ -16,10 +17,11 @@ if profile not in ("migration", "daily"):
     raise SystemExit("Unknown test profile.")
 filename = "heltec-v3-fr.yaml" if profile == "migration" else "heltec-v3-quotidien.yaml"
 starter = (examples / filename).read_text(encoding="utf-8")
-old = """  - source:
+radio_commit = json.loads((root / "release-info.json").read_text(encoding="utf-8"))["radio_commit"]
+old = f"""  - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: e303b9ae107dfcb716156aeef9052ec25f8b2cee"""
+      ref: {radio_commit}"""
 new = """  - source:
       type: local
       path: components"""
@@ -41,6 +43,8 @@ cover:
     io_device_type: "gate_opener"
     io_subtype: 58
     optimistic_state: false
+    status_refresh_interval: 1min
+    gate_auto_close_followup: 60s
 
 light:
   - platform: home_io_control
@@ -59,6 +63,20 @@ switch:
     web_load_verified: true
 """
 (target / "io-homecontrol.yaml").write_text(starter, encoding="utf-8")
+# Each negative fixture differs only in the gate option or one of its eligibility constraints.
+for case, before, after in (
+    ("short", "gate_auto_close_followup: 60s", "gate_auto_close_followup: 14s"),
+    ("long", "gate_auto_close_followup: 60s", "gate_auto_close_followup: 121s"),
+    ("optimistic", "optimistic_state: false", "optimistic_state: true"),
+    ("subtype", "io_subtype: 58", "io_subtype: 0"),
+    ("class", "io_subtype: 58", "io_subtype: 58\n    device_class: shutter"),
+    ("type", 'io_device_type: "gate_opener"\n    io_subtype: 58',
+     'io_device_type: "roller_shutter"\n    io_subtype: 0'),
+):
+    if starter.count(before) != 1:
+        raise SystemExit(f"Cannot prepare invalid gate fixture: {case}")
+    (target / f"invalid-gate-{case}.yaml").write_text(starter.replace(before, after), encoding="utf-8")
+
 for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs", "io-oled-heltec-v3.yaml", "hioc-oled-render.h"):
     shutil.copyfile(examples / filename, target / filename)
 shutil.copytree(root / "components", target / "components")

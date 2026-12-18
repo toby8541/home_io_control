@@ -2,7 +2,7 @@ name: Heltec V3 firmware CI
 
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3]
     paths:
       - "components/**"
       - "config/examples/**"
@@ -141,6 +141,17 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror tests/web/test_oled_render.cpp -o "$RUNNER_TEMP/test_oled_render"
           "$RUNNER_TEMP/test_oled_render"
 
+  gate-followup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic tests/web/test_gate_auto_close_followup.cpp -o "$RUNNER_TEMP/test_gate_followup"
+          "$RUNNER_TEMP/test_gate_followup"
+
   browser:
     strategy:
       fail-fast: false
@@ -179,10 +190,24 @@ jobs:
         run: python3 tests/web/prepare_compile.py "$RUNNER_TEMP/hioc-web" ${{ matrix.profile }}
       - name: Validate ESPHome configuration
         run: |
-          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 config /config/io-homecontrol.yaml
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.12.1 config /config/io-homecontrol.yaml
+      - name: Reject invalid gate follow-up settings
+        run: |
+          for case in short long optimistic subtype class type; do
+            log="$RUNNER_TEMP/gate-validation-$case.log"
+            if docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.12.1 config "/config/invalid-gate-$case.yaml" >"$log" 2>&1; then
+              echo "Invalid gate fixture was accepted: $case"
+              exit 1
+            fi
+            if ! grep -Eq 'gate_auto_close_followup (must be between|requires gate_opener)' "$log"; then
+              echo "Invalid gate fixture failed for an unexpected reason: $case"
+              exit 1
+            fi
+            rm -f "$log"
+          done
       - name: Compile Heltec V3 firmware
         run: |
-          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.11.3 compile /config/io-homecontrol.yaml
+          docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.12.1 compile /config/io-homecontrol.yaml
       - name: Delete temporary credentials and test firmware
         if: always()
         run: sudo rm -rf -- "$RUNNER_TEMP/hioc-web"

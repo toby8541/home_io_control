@@ -35,3 +35,30 @@ Tests Node sur associations, refus, données manquantes, contradictions, revalid
 ## Durcissement rc.13
 
 Le compagnon v2 remplace v1, les groupes nécessitent web_group_verified: true dans le YAML d'un volet roulant de sous-type 0 vérifié physiquement. Les accès affichent la dernière observation du registre non optimiste, pas une preuve d'état actuel. Voir [sécurité rc.13](securite-rc13.md) pour les limites et la nouvelle procédure.
+
+
+## Suivi de fermeture automatique rc.16
+
+Sur un Axovia 3S io du propriétaire, le scan a confirmé `gate_opener` / sous-type 58 et les commandes et retours de fin de course fonctionnaient avec rc.15. Le moteur est configuré pour se refermer automatiquement après 10 s. Un prototype YAML de lecture accélérée a montré une détection du mouvement de fermeture ; ce résultat n'est pas encore une validation de rc.16 native.
+
+Dans l'entrée `cover:` **existante** du portail (ne pas en créer une seconde), ajouter :
+
+```yaml
+    optimistic_state: false
+    status_refresh_interval: 1min
+    gate_auto_close_followup: 60s
+```
+
+Conserver le nom, l'ID IO, l'inversion et les autres options existantes. Ne laisser qu'une définition de chaque clé. L'option est facultative, acceptée de 15 à 120 s, et réservée aux `gate_opener` de sous-type 58, classe `gate`, avec `optimistic_state: false`. Elle ne change pas la temporisation de fermeture du moteur. Supprimer l'ancien suivi accéléré YAML expérimental si présent, pour éviter deux mécanismes de lecture.
+
+Après observation radio d'une ouverture complète à l'arrêt, la passerelle ouvre une fenêtre de suivi. Elle peut demander un statut via la file normale au plus toutes les 5 s, en tenant compte des dernières réponses. Lors d'un mouvement observé, le suivi natif existant assure les lectures. La fenêtre expire à la durée configurée ou sur fermeture observée ; une ouverture continue n'arme pas indéfiniment de nouvelles fenêtres. Le délai de 5 s est une cadence de demande, pas une garantie de réception. Un portail ouvert en dehors de la fenêtre est toujours suivi par le rafraîchissement normal. La perte radio n'autorise jamais à supposer une fermeture.
+
+### Essais de réception
+
+1. Sauvegarder la configuration privée rc.15 et les fichiers associés ; garder les secrets hors du dépôt. Valider et compiler le candidat épinglé, puis installer via ESPHome après CI réussie.
+2. Depuis HA, ouvrir sous surveillance, zone dégagée. Laisser le moteur effectuer sa fermeture automatique. Vérifier les journaux `automatic-close follow-up active`, les retours du mouvement, puis la fermeture observée et `follow-up ended (closed reported)`.
+3. Répéter depuis la commande physique, sans dépasser le cycle de service du moteur. Vérifier dans HA et la page Portails et accès. Une réception trop tardive du premier état ouvert peut empêcher le suivi accéléré.
+4. Si les conditions d'exploitation permettent un essai d'ouverture maintenue avec la commande prévue par le fabricant, vérifier l'expiration sans répétition des lectures accélérées ; ne pas neutraliser les protections. Sur perte de signal, contrôler les compteurs d'échanges et conserver la commande physique. Ne pas déclencher de mouvements sur la base de l'état seul.
+5. Retour arrière : restaurer la configuration rc.15 sauvegardée et ses fichiers, puis valider/compiler/installer. Ne pas effacer l'appairage ni réinitialiser les moteurs.
+
+La RC.16 ne change ni le classement web des accès, ni les commandes, ni l'appairage. L'intervalle de suivi n'est pas une fonction de sécurité.

@@ -2,6 +2,12 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.16 — développement] — 2026-12-18
+
+- Option native opt-in `gate_auto_close_followup: 60s` pour portail de sous-type 58, classe gate, sans état optimiste. Fenêtre de 15 à 120 s, sondage en lecture seule au plus toutes les 5 s à l'arrêt, sans doubler le suivi de mouvement existant.
+- L'ouverture complète et la fermeture sont dérivées des rapports de position fiables du registre, jamais d'un accusé de commande ou d'un arrêt supposé après expiration. Pas de nouvel envoi de mouvement, pas de minuterie de fermeture créée par la passerelle, pas de changement des protections constructeur.
+- Essais locaux du prototype YAML sur un Axovia 3S io avec temporisation moteur de 10 s ; la RC.16 native reste à valider physiquement. Tests C++ de la politique et validation des réglages dans la CI Heltec ESPHome 2026.12.1. La RC.15 reste disponible pour retour arrière.
+
 ## [1.0.0-rc.15 — développement] — 2026-12-16
 
 - Serveur de simulation HTTP/SSE en boucle locale, données entièrement synthétiques, aucune commande vers une installation réelle.
