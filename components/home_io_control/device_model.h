@@ -13,6 +13,7 @@
 #include "proto_codecs.h"
 #include "proto_constants.h"
 #include "device_features.h"
+#include "device_gate_auto_close_followup.h"
 #include "proto_device_kinds.h"
 #include "proto_frame.h"
 #include "device_heating.h"
@@ -408,6 +409,7 @@ struct IoDevice {
   uint32_t last_rain_evidence_ms{0};          ///< millis() of the last status reply that named the rain sensor as the
                                               ///< last commander; 0 = never. Memory for the clamp rule, aged out
                                               ///< by RAIN_EVIDENCE_HOLD_MS.
+  GateObservation gate_observation{GateObservation::UNKNOWN};  ///< Last trusted gate position/motion report.
   uint32_t last_status{0};                    ///< millis() timestamp of last received status.
   int16_t last_rssi_dbm{RSSI_UNKNOWN_DBM};    ///< Most recent raw RSSI sample (dBm), or RSSI_UNKNOWN_DBM.
   int16_t rssi_ema_scaled{RSSI_UNKNOWN_DBM};  ///< Smoothed RSSI as fixed point in 1/RSSI_EMA_SCALE dBm — read

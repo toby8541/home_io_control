@@ -70,6 +70,8 @@ class IOHomeCover : public cover::Cover, public Component, public DeviceBoundEnt
   /// @brief Opt this cover into the status refresh at rest (from YAML `status_refresh_interval`).
   /// @param interval_ms Refresh interval in milliseconds; zero (the default) means no refresh.
   void set_status_refresh_interval(uint32_t interval_ms) { this->status_refresh_interval_ms_ = interval_ms; }
+  /// @brief Optional bounded read-only tracking after a discrete gate reaches fully open.
+  void set_gate_auto_close_followup(uint32_t duration_ms) { this->gate_followup_ms_ = duration_ms; }
   /// @brief Query whether this device takes intermediate positions (a slider) or only open / close / stop.
   /// @return true if the device has device_feature::LEVELS.
   [[nodiscard]] bool supports_intermediate_positions() const;
@@ -94,6 +96,9 @@ class IOHomeCover : public cover::Cover, public Component, public DeviceBoundEnt
   [[nodiscard]] cover::CoverOperation infer_operation_from_position_delta_(bool invert,
                                                                            float current_io_position) const;
 
+  void poll_gate_auto_close_followup_();
+  GateAutoCloseFollowup gate_followup_;
+  uint32_t gate_followup_ms_{0};
   bool invert_{false};
   bool invert_explicit_{false};
   bool optimistic_state_{true};

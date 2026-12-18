@@ -64,6 +64,7 @@ CONF_TRAVEL_SPEED = "travel_speed"
 CONF_TRAVEL_SPEED_SELECT_ID = "_travel_speed_select_id"
 CONF_OPTIMISTIC_STATE = "optimistic_state"
 CONF_STATUS_REFRESH_INTERVAL = "status_refresh_interval"
+CONF_GATE_AUTO_CLOSE_FOLLOWUP = "gate_auto_close_followup"
 CONF_BATTERY = "battery"
 CONF_AUTOMATION_LOCK = "automation_lock"
 CONF_AUTOMATION_LOCK_SENSOR_ID = "_automation_lock_sensor_id"
@@ -200,6 +201,23 @@ def _validate_web_group(config):
     return config
 
 
+def _validate_gate_auto_close_followup(config):
+    if CONF_GATE_AUTO_CLOSE_FOLLOWUP not in config:
+        return config
+    duration = config[CONF_GATE_AUTO_CLOSE_FOLLOWUP].total_milliseconds
+    if not 15000 <= duration <= 120000:
+        raise cv.Invalid("gate_auto_close_followup must be between 15s and 120s",
+                         path=[CONF_GATE_AUTO_CLOSE_FOLLOWUP])
+    if (CONF_DEVICE_TYPE not in config
+            or device_type_name(config[CONF_DEVICE_TYPE]) != "gate_opener"
+            or config.get(CONF_SUBTYPE) != 58
+            or config.get(CONF_DEVICE_CLASS) != "gate"
+            or config[CONF_OPTIMISTIC_STATE]):
+        raise cv.Invalid("gate_auto_close_followup requires gate_opener subtype 58, class gate "
+                         "and optimistic_state: false", path=[CONF_GATE_AUTO_CLOSE_FOLLOWUP])
+    return config
+
+
 def _inject_companion_ids(config):
     """Declare the cover companion entity IDs during schema validation for StaticVector sizing.
 
@@ -240,6 +258,7 @@ CONFIG_SCHEMA = cv.All(
     # The keys of a cover's scheduled readings (rain, sun level, battery level) and their floor come from the mirror.
     .extend(reading_poll_interval_schema(COVER_PLATFORM))
     .extend({cv.Optional(CONF_STATUS_REFRESH_INTERVAL): validate_status_refresh_interval})
+    .extend({cv.Optional(CONF_GATE_AUTO_CLOSE_FOLLOWUP): cv.positive_time_period_milliseconds})
     .extend({cv.Optional(CONF_BATTERY): cv.boolean})
     .extend({cv.Optional(CONF_AUTOMATION_LOCK): cv.boolean})
     .extend({cv.Optional(CONF_OPTIMISTIC_STATE, default=True): cv.boolean})
@@ -248,6 +267,7 @@ CONFIG_SCHEMA = cv.All(
     validate_device_model,
     _default_device_class,
     _validate_web_group,
+    _validate_gate_auto_close_followup,
     functools.partial(validate_optional_keys, platform=COVER_PLATFORM),
     deprecated_key(CONF_SILENT, _silent_replacement),
     warn_if_experimental_kind,
@@ -324,6 +344,9 @@ async def to_code(config):
                 config[CONF_STATUS_REFRESH_INTERVAL].total_milliseconds
             )
         )
+
+    if CONF_GATE_AUTO_CLOSE_FOLLOWUP in config:
+        cg.add(var.set_gate_auto_close_followup(config[CONF_GATE_AUTO_CLOSE_FOLLOWUP].total_milliseconds))
 
     if config.get(CONF_BATTERY, False):
         cg.add(var.set_battery_entities(True))

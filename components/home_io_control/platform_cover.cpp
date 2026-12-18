@@ -5,6 +5,7 @@
 #include "platform_cover.h"
 #include "entity_helpers.h"
 #include "esphome/core/log.h"
+#include "esphome/core/hal.h"
 #include "proto_device_kinds.h"
 
 namespace esphome {
@@ -89,6 +90,35 @@ void IOHomeCover::setup() {
   this->schedule_readings_();
   if (this->status_refresh_interval_ms_ != 0)
     this->device_port_->set_device_status_refresh_interval(this->device_id_, this->status_refresh_interval_ms_);
+  if (this->gate_followup_ms_ != 0)
+    this->set_interval("gate_auto_close_followup", 1000, [this]() { this->poll_gate_auto_close_followup_(); });
+}
+
+void IOHomeCover::poll_gate_auto_close_followup_() {
+  const auto *dev = this->device_port_->get_device(this->device_id_);
+  if (dev == nullptr || dev->type != DeviceType::GATE_OPENER || dev->subtype != 58 || dev->optimistic_state) {
+    this->gate_followup_ = {};
+    return;
+  }
+  using Action = GateAutoCloseFollowup::Action;
+  switch (this->gate_followup_.tick(millis(), this->gate_followup_ms_, dev->gate_observation,
+                                    effective_is_stopped(*dev), dev->last_status)) {
+    case Action::STARTED:
+      ESP_LOGI(TAG, "Gate %s: automatic-close follow-up active", this->device_id_.c_str());
+      break;
+    case Action::READ:
+      // The normal hub queue deduplicates reads and arbitrates radio access; never send a movement command.
+      this->device_port_->queue_request_device_status(this->device_id_);
+      break;
+    case Action::CLOSED:
+      ESP_LOGI(TAG, "Gate %s: automatic-close follow-up ended (closed reported)", this->device_id_.c_str());
+      break;
+    case Action::EXPIRED:
+      ESP_LOGD(TAG, "Gate %s: automatic-close follow-up expired; normal polling resumes", this->device_id_.c_str());
+      break;
+    case Action::NONE:
+      break;
+  }
 }
 
 cover::CoverTraits IOHomeCover::get_traits() {
@@ -255,6 +285,8 @@ void IOHomeCover::dump_config() {
   this->log_scheduled_readings_(TAG);
   if (this->status_refresh_interval_ms_ != 0)
     ESP_LOGCONFIG(TAG, "  Status Refresh Interval: %" PRIu32 " ms", this->status_refresh_interval_ms_);
+  if (this->gate_followup_ms_ != 0)
+    ESP_LOGCONFIG(TAG, "  Gate Auto Close Followup: %" PRIu32 " ms", this->gate_followup_ms_);
   ESP_LOGCONFIG(TAG, "  Supports Tilt: %s", YESNO(this->supports_tilt()));
 }
 
