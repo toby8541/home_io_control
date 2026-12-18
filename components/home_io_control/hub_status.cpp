@@ -189,7 +189,7 @@ void apply_private_response_status(const std::string &id, IoDevice &dev, const I
   if (trust_position) {
     decode_status_fields(dev, frame, PRIVATE_RESPONSE_TARGET_OFFSET, PRIVATE_RESPONSE_CURRENT_OFFSET, true, id, policy);
     if (dev.type == DeviceType::GATE_OPENER && dev.subtype == 58)
-      dev.gate_observation = classify_gate_observation(reported_stopped && dev.is_stopped, dev.position, dev.inverted);
+      dev.gate_observation = classify_gate_observation(reported_stopped, dev.is_stopped, dev.position, dev.target, dev.inverted);
   } else if (!detail::stop_candidate_matches_observation(dev)) {
     // An ack's own position bytes are not decoded, so it is held against the last trusted report.
     // When that report is a stop the hub already accepted off target, the gap is not movement. The
@@ -197,6 +197,8 @@ void apply_private_response_status(const std::string &id, IoDevice &dev, const I
     // a command to a new target can never confirm one after it.
     detail::normalize_stopped_state(dev);
   }
+  if (!trust_position && dev.type == DeviceType::GATE_OPENER && dev.subtype == 58)
+    dev.gate_observation = GateObservation::UNKNOWN;
   // The wake belief follows the device's own flag, not the hub's verdict. On the execute-ack path
   // (trust_position == false) dev.target/position are stale, so the normalized is_stopped can read
   // "moving" for a device that just reported stopped. It matters for the ack to a STOP: a VELUX SSL
@@ -271,7 +273,7 @@ void apply_unsolicited_status_update(const std::string &id, IoDevice &dev, const
   dev.last_status = millis();
   decode_status_fields(dev, frame, STATUS_UPDATE_TARGET_OFFSET, STATUS_UPDATE_CURRENT_OFFSET, false, id, policy);
   if (dev.type == DeviceType::GATE_OPENER && dev.subtype == 58)
-    dev.gate_observation = classify_gate_observation(reported_stopped && dev.is_stopped, dev.position, dev.inverted);
+    dev.gate_observation = classify_gate_observation(reported_stopped, dev.is_stopped, dev.position, dev.target, dev.inverted);
   // The device's own flag, as on the poll path (apply_private_response_status()).
   track_motion_evidence(dev, !reported_stopped, dev.last_status);
 
@@ -439,6 +441,9 @@ void IOHomeControlComponent::apply_status_update_(const std::string &id, IoDevic
   this->note_status_reported_(id);
   const LastCommandRecord record = decode_last_command_record(frame, STATUS_UPDATE_LAST_COMMAND_OFFSET);
   detail::apply_last_command_record(dev, record);
+  if (dev.type == DeviceType::GATE_OPENER && dev.subtype == 58)
+    dev.gate_observation = classify_gate_automatic_cycle(
+        dev.gate_observation, record.valid && dev.last_command_originator == ORIGINATOR_AUTOMATIC_CYCLE);
   detail::update_rain_limitation(id, dev, predicted_target, record.valid, millis());
   apply_battery_state(id, dev, frame);
   detail::clear_command_result(dev);
@@ -523,6 +528,9 @@ void IOHomeControlComponent::update_device_status_(const IoFrame &frame, bool tr
     if (trust_position) {
       const LastCommandRecord record = decode_last_command_record(frame, PRIVATE_RESPONSE_LAST_COMMAND_OFFSET);
       detail::apply_last_command_record(dev, record);
+      if (dev.type == DeviceType::GATE_OPENER && dev.subtype == 58)
+        dev.gate_observation = classify_gate_automatic_cycle(
+            dev.gate_observation, record.valid && dev.last_command_originator == ORIGINATOR_AUTOMATIC_CYCLE);
       detail::update_rain_limitation(id, dev, predicted_target, record.valid, millis());
       // Same reason as the record above: only a reply to a status poll is a status report.
       apply_battery_state(id, dev, frame);

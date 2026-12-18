@@ -70,7 +70,7 @@ class IOHomeCover : public cover::Cover, public Component, public DeviceBoundEnt
   /// @brief Opt this cover into the status refresh at rest (from YAML `status_refresh_interval`).
   /// @param interval_ms Refresh interval in milliseconds; zero (the default) means no refresh.
   void set_status_refresh_interval(uint32_t interval_ms) { this->status_refresh_interval_ms_ = interval_ms; }
-  /// @brief Optional bounded read-only tracking after a discrete gate reaches fully open.
+  /// @brief Optional bounded read-only tracking during an observed automatic-close cycle.
   void set_gate_auto_close_followup(uint32_t duration_ms) { this->gate_followup_ms_ = duration_ms; }
   /// @brief Query whether this device takes intermediate positions (a slider) or only open / close / stop.
   /// @return true if the device has device_feature::LEVELS.

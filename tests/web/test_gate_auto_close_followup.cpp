@@ -9,58 +9,78 @@ using A = GateAutoCloseFollowup::Action;
 using O = GateObservation;
 
 int main() {
-  assert(classify_gate_observation(true, 0, false) == O::OPEN);
-  assert(classify_gate_observation(true, 100, false) == O::CLOSED);
-  assert(classify_gate_observation(true, 100, true) == O::OPEN);
-  assert(classify_gate_observation(true, 0, true) == O::CLOSED);
-  assert(classify_gate_observation(true, 33, false) == O::OTHER_STOPPED);
-  assert(classify_gate_observation(true, -1, false) == O::OTHER_STOPPED);
-  assert(classify_gate_observation(false, 0, false) == O::MOVING);
+  constexpr float unknown = 212.0F;
+  assert(classify_gate_observation(true, true, 0, 0, false) == O::OPEN);
+  assert(classify_gate_observation(true, true, 100, 100, false) == O::CLOSED);
+  assert(classify_gate_observation(true, true, 100, 100, true) == O::OPEN);
+  assert(classify_gate_observation(true, true, 0, 0, true) == O::CLOSED);
+  assert(classify_gate_observation(true, true, 33, 33, false) == O::OTHER_STOPPED);
+  assert(classify_gate_observation(true, true, unknown, 0, false) == O::OTHER_STOPPED);
+  assert(classify_gate_observation(true, false, 100, 0, false) == O::OTHER_STOPPED);
+  assert(classify_gate_observation(false, false, 100, 100, false) == O::MOVING);
+  assert(classify_gate_observation(false, false, unknown, unknown, false) == O::MOVING);
+  assert(classify_gate_observation(false, false, unknown, 0, false) == O::OPENING);
+  assert(classify_gate_observation(false, false, unknown, 100, false) == O::CLOSING);
+  assert(classify_gate_observation(false, false, unknown, 100, true) == O::OPENING);
+  assert(classify_gate_observation(false, false, unknown, 0, true) == O::CLOSING);
+  assert(classify_gate_automatic_cycle(O::CLOSING, true) == O::AUTOMATIC_CLOSING);
+  assert(classify_gate_automatic_cycle(O::CLOSING, false) == O::CLOSING);
+  assert(classify_gate_automatic_cycle(O::OPENING, true) == O::OPENING);
+  assert(classify_gate_automatic_cycle(O::MOVING, true) == O::MOVING);
+  assert(classify_gate_automatic_cycle(O::UNKNOWN, true) == O::UNKNOWN);
 
   GateAutoCloseFollowup policy;
   constexpr uint32_t duration = 60000;
-  assert(policy.tick(1000, 0, O::OPEN, true, 1000) == A::NONE);
-  assert(policy.tick(1000, 14999, O::OPEN, true, 1000) == A::NONE);
-  assert(policy.tick(1000, 120001, O::OPEN, true, 1000) == A::NONE);
-  assert(policy.tick(1000, duration, O::UNKNOWN, true, 0) == A::NONE);
-  assert(policy.tick(2000, duration, O::CLOSED, true, 2000) == A::NONE);
-  assert(policy.tick(3000, duration, O::MOVING, false, 3000) == A::NONE);
-  assert(policy.tick(4000, duration, O::OPEN, false, 4000) == A::NONE);
-  assert(policy.tick(5000, duration, O::OPEN, true, 5000) == A::STARTED);
-  assert(policy.tick(9999, duration, O::OPEN, true, 5000) == A::NONE);
-  assert(policy.tick(10000, duration, O::OPEN, true, 5000) == A::READ);
-  assert(policy.tick(14999, duration, O::OPEN, true, 5000) == A::NONE);
-  // A normal status reply borrows the cadence; no duplicate query.
-  assert(policy.tick(15000, duration, O::OPEN, true, 13000) == A::NONE);
-  assert(policy.tick(18000, duration, O::OPEN, true, 13000) == A::READ);
-  assert(policy.tick(23000, duration, O::MOVING, false, 18000) == A::NONE);
-  assert(policy.tick(28000, duration, O::MOVING, true, 18000) == A::NONE);  // Synthetic rest is not a report.
-  assert(policy.tick(33000, duration, O::CLOSED, true, 33000) == A::CLOSED);
-  assert(policy.tick(40000, duration, O::CLOSED, true, 33000) == A::NONE);
+  assert(policy.tick(1000, 0, O::OPEN, 1000) == A::NONE);
+  assert(policy.tick(1000, 14999, O::OPEN, 1000) == A::NONE);
+  assert(policy.tick(1000, 120001, O::OPEN, 1000) == A::NONE);
+  assert(policy.tick(1000, duration, O::UNKNOWN, 0) == A::NONE);
+  assert(policy.tick(2000, duration, O::CLOSED, 2000) == A::NONE);
+  assert(policy.tick(3000, duration, O::MOVING, 3000) == A::NONE);
+  assert(policy.tick(4000, duration, O::CLOSING, 4000) == A::NONE);
 
-  // Permanently open: 11 additional requests at most in a 60-second window.
-  assert(policy.tick(100000, duration, O::OPEN, true, 100000) == A::STARTED);
+  // Replay the missed-open case: the first useful opening report starts the window,
+  // regular movement polls suppress extra reads, and a long gap requests a fresh status.
+  assert(policy.tick(5000, duration, O::OPENING, 5000) == A::STARTED);
+  assert(policy.tick(9000, duration, O::OPENING, 9000) == A::NONE);
+  assert(policy.tick(13000, duration, O::OPENING, 13000) == A::NONE);
+  assert(policy.tick(17000, duration, O::OPENING, 17000) == A::NONE);
+  assert(policy.tick(21999, duration, O::OPENING, 17000) == A::NONE);
+  assert(policy.tick(22000, duration, O::OPENING, 17000) == A::READ);
+  assert(policy.tick(24000, duration, O::AUTOMATIC_CLOSING, 24000) == A::NONE);
+  assert(policy.tick(29000, duration, O::AUTOMATIC_CLOSING, 24000) == A::READ);
+  assert(policy.tick(34000, duration, O::UNKNOWN, 24000) == A::READ);
+  assert(policy.tick(36000, duration, O::CLOSED, 36000) == A::CLOSED);
+  assert(policy.tick(40000, duration, O::CLOSED, 36000) == A::NONE);
+
+  // Fallback when no opening report was seen, including at boot.
+  assert(policy.tick(50000, duration, O::AUTOMATIC_CLOSING, 50000) == A::STARTED);
+  assert(policy.tick(55000, duration, O::AUTOMATIC_CLOSING, 50000) == A::READ);
+  assert(policy.tick(56000, duration, O::CLOSED, 56000) == A::CLOSED);
+
+  // A 60-second window permits at most 11 extra requests, including when moving.
+  assert(policy.tick(100000, duration, O::OPENING, 100000) == A::STARTED);
   int reads = 0;
   for (uint32_t t = 101000; t < 160000; t += 1000)
-    reads += policy.tick(t, duration, O::OPEN, true, 100000) == A::READ;
+    reads += policy.tick(t, duration, t < 120000 ? O::OPENING : O::OPEN, 100000) == A::READ;
   assert(reads == 11);
-  assert(policy.tick(160000, duration, O::OPEN, true, 100000) == A::EXPIRED);
-  assert(policy.tick(165000, duration, O::OPEN, true, 165000) == A::NONE);
-  assert(policy.tick(170000, duration, O::OTHER_STOPPED, true, 170000) == A::NONE);
-  assert(policy.tick(175000, duration, O::OPEN, true, 175000) == A::NONE);
-  // A later real cycle can start a new window.
-  assert(policy.tick(180000, duration, O::MOVING, false, 180000) == A::NONE);
-  assert(policy.tick(185000, duration, O::CLOSED, true, 185000) == A::NONE);
-  assert(policy.tick(190000, duration, O::OPEN, true, 190000) == A::STARTED);
-  assert(policy.tick(195000, duration, O::OTHER_STOPPED, true, 190000) == A::READ);
-  assert(policy.tick(200000, duration, O::UNKNOWN, true, 195000) == A::NONE);
-  assert(policy.tick(250000, duration, O::UNKNOWN, true, 195000) == A::EXPIRED);
+  assert(policy.tick(160000, duration, O::OPEN, 100000) == A::EXPIRED);
+  assert(policy.tick(165000, duration, O::OPEN, 165000) == A::NONE);
+  assert(policy.tick(170000, duration, O::OTHER_STOPPED, 170000) == A::NONE);
+  assert(policy.tick(175000, duration, O::OPENING, 175000) == A::NONE);
+  assert(policy.tick(180000, duration, O::AUTOMATIC_CLOSING, 180000) == A::NONE);
+  assert(policy.tick(185000, duration, O::UNKNOWN, 180000) == A::NONE);
+  assert(policy.tick(190000, duration, O::CLOSED, 190000) == A::NONE);
+  assert(policy.tick(195000, duration, O::OPEN, 195000) == A::STARTED);
+  assert(policy.tick(200000, duration, O::OTHER_STOPPED, 195000) == A::READ);
+  assert(policy.tick(205000, duration, O::UNKNOWN, 200000) == A::READ);
+  assert(policy.tick(255000, duration, O::UNKNOWN, 200000) == A::EXPIRED);
 
   GateAutoCloseFollowup wrap;
   constexpr uint32_t start = UINT32_MAX - 2000;
-  assert(wrap.tick(start, 15000, O::OPEN, true, start) == A::STARTED);
-  assert(wrap.tick(start + 4999u, 15000, O::OPEN, true, start) == A::NONE);
-  assert(wrap.tick(start + 5000u, 15000, O::OPEN, true, start) == A::READ);
-  assert(wrap.tick(start + 15000u, 15000, O::OPEN, true, start) == A::EXPIRED);
+  assert(wrap.tick(start, 15000, O::OPEN, start) == A::STARTED);
+  assert(wrap.tick(start + 4999u, 15000, O::OPEN, start) == A::NONE);
+  assert(wrap.tick(start + 5000u, 15000, O::OPEN, start) == A::READ);
+  assert(wrap.tick(start + 15000u, 15000, O::OPEN, start) == A::EXPIRED);
   std::cout << "Gate auto-close follow-up tests passed\n";
 }

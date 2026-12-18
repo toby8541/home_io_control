@@ -6,11 +6,22 @@ namespace esphome {
 namespace home_io_control {
 
 /// Snapshot of a trusted two-way position report, not a command prediction or a tracking timeout.
-enum class GateObservation : uint8_t { UNKNOWN, MOVING, OPEN, CLOSED, OTHER_STOPPED };
+enum class GateObservation : uint8_t { UNKNOWN, MOVING, OPENING, CLOSING, AUTOMATIC_CLOSING, OPEN, CLOSED, OTHER_STOPPED };
 
-inline GateObservation classify_gate_observation(bool stopped, float position, bool inverted) {
-  if (!stopped)
+inline GateObservation classify_gate_observation(bool reported_stopped, bool settled, float position, float target,
+                                                  bool inverted) {
+  if (!reported_stopped) {
+    // Equal endpoints can be the pre-command target. Never infer a direction from them.
+    if (position != target) {
+      if (target == (inverted ? 100.0F : 0.0F))
+        return GateObservation::OPENING;
+      if (target == (inverted ? 0.0F : 100.0F))
+        return GateObservation::CLOSING;
+    }
     return GateObservation::MOVING;
+  }
+  if (!settled)
+    return GateObservation::OTHER_STOPPED;
   if (position == (inverted ? 100.0F : 0.0F))
     return GateObservation::OPEN;
   if (position == (inverted ? 0.0F : 100.0F))
@@ -18,7 +29,13 @@ inline GateObservation classify_gate_observation(bool stopped, float position, b
   return GateObservation::OTHER_STOPPED;
 }
 
-/// A bounded read-only window after a gate is observed fully open at rest.
+/// Only metadata belonging to this same trusted position report can establish an automatic cycle.
+inline GateObservation classify_gate_automatic_cycle(GateObservation observation, bool automatic_cycle) {
+  return observation == GateObservation::CLOSING && automatic_cycle ? GateObservation::AUTOMATIC_CLOSING : observation;
+}
+
+/// A bounded read-only window starting on the first observed opening/open/automatic closing.
+/// Never rearm it until a new real closed report has been received.
 /// All times use unsigned elapsed arithmetic (including across millis() wrap).
 class GateAutoCloseFollowup {
  public:
@@ -27,7 +44,7 @@ class GateAutoCloseFollowup {
   static constexpr uint32_t MAX_DURATION_MS = 120000;
   enum class Action : uint8_t { NONE, STARTED, READ, CLOSED, EXPIRED };
 
-  Action tick(uint32_t now, uint32_t duration, GateObservation observation, bool stopped, uint32_t last_status) {
+  Action tick(uint32_t now, uint32_t duration, GateObservation observation, uint32_t last_status) {
     if (duration < MIN_DURATION_MS || duration > MAX_DURATION_MS) {
       *this = {};
       return Action::NONE;
@@ -37,12 +54,12 @@ class GateAutoCloseFollowup {
       *this = {};
       return was_active ? Action::CLOSED : Action::NONE;
     }
-    // A real motion report marks the end of the last open episode. UNKNOWN and repeated open
-    // reports must not continuously restart a window after its expiry.
-    if (observation == GateObservation::MOVING)
-      this->open_seen_ = false;
-    if (observation == GateObservation::OPEN && stopped && !this->open_seen_) {
-      this->open_seen_ = true;
+    // A missed fully-open report must not prevent following the same automatic cycle.
+    // Once started, even after expiry, only confirmed closure permits another window.
+    if (!this->cycle_seen_ &&
+        (observation == GateObservation::OPENING || observation == GateObservation::OPEN ||
+         observation == GateObservation::AUTOMATIC_CLOSING)) {
+      this->cycle_seen_ = true;
       this->active_ = true;
       this->started_ = now;
       this->last_read_ = now;
@@ -54,10 +71,9 @@ class GateAutoCloseFollowup {
       this->active_ = false;
       return Action::EXPIRED;
     }
-    // Let the hub's existing movement tracking poll while the gate is moving. Also avoid
-    // redundant reads immediately after a regular poll or a command reply.
-    if (!stopped || observation == GateObservation::MOVING || observation == GateObservation::UNKNOWN ||
-        now - last_status < READ_INTERVAL_MS || now - this->last_read_ < READ_INTERVAL_MS)
+    // Native movement tracking normally supplies fresh reports. If it slows down, queue
+    // a read even during movement (or during an untrusted ACK). Never send a motion command.
+    if (now - last_status < READ_INTERVAL_MS || now - this->last_read_ < READ_INTERVAL_MS)
       return Action::NONE;
     this->last_read_ = now;
     return Action::READ;
@@ -65,7 +81,7 @@ class GateAutoCloseFollowup {
 
  private:
   bool active_{false};
-  bool open_seen_{false};
+  bool cycle_seen_{false};
   uint32_t started_{0};
   uint32_t last_read_{0};
 };

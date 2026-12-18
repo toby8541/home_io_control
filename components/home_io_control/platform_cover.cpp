@@ -101,10 +101,9 @@ void IOHomeCover::poll_gate_auto_close_followup_() {
     return;
   }
   using Action = GateAutoCloseFollowup::Action;
-  switch (this->gate_followup_.tick(millis(), this->gate_followup_ms_, dev->gate_observation,
-                                    effective_is_stopped(*dev), dev->last_status)) {
+  switch (this->gate_followup_.tick(millis(), this->gate_followup_ms_, dev->gate_observation, dev->last_status)) {
     case Action::STARTED:
-      ESP_LOGI(TAG, "Gate %s: automatic-close follow-up active", this->device_id_.c_str());
+      ESP_LOGI(TAG, "Gate %s: automatic-close follow-up active (observed cycle)", this->device_id_.c_str());
       break;
     case Action::READ:
       // The normal hub queue deduplicates reads and arbitrates radio access; never send a movement command.
@@ -247,6 +246,12 @@ void IOHomeCover::on_device_update_(const IoDevice &dev) {
   // Determine movement direction for the HA UI animation
   if (eff_stopped) {
     this->current_operation = cover::COVER_OPERATION_IDLE;
+  } else if (this->gate_followup_ms_ != 0 && dev.type == DeviceType::GATE_OPENER && dev.subtype == 58 &&
+             !dev.optimistic_state && dev.gate_observation == GateObservation::AUTOMATIC_CLOSING &&
+             dev.position == UNKNOWN_POSITION && operation_toward_end(invert, eff_target) == cover::COVER_OPERATION_CLOSING) {
+    // The automatic-cycle originator and closing target are from the same trusted moving
+    // report, even though the last known position may already have been the closed endpoint.
+    this->current_operation = cover::COVER_OPERATION_CLOSING;
   } else if (eff_target != UNKNOWN_POSITION && dev.position != UNKNOWN_POSITION && eff_target != dev.position) {
     // Travelling toward a target we can see, from a position we can see.
     this->current_operation = operation_toward(invert, dev.position, eff_target);
