@@ -19,6 +19,7 @@ from esphome.components import binary_sensor, button, cover, select, switch, tex
 from esphome.const import (
     CONF_DEVICE_CLASS,
     CONF_DISABLED_BY_DEFAULT,
+    CONF_INTERNAL,
     CONF_ID,
     CONF_NAME,
     ENTITY_CATEGORY_CONFIG,
@@ -383,7 +384,7 @@ async def to_code(config):
             new_entity=text_sensor.new_text_sensor,
             id_key=CONF_WEB_COVER_KIND_ID,
             name=companion_entity_name(config, "HIOC Cover Kind"),
-            overrides={CONF_DISABLED_BY_DEFAULT: False},
+            overrides={CONF_INTERNAL: True, CONF_DISABLED_BY_DEFAULT: True},
         )
         group = "group" if config[CONF_WEB_GROUP_VERIFIED] else "solo"
         cg.add(metadata.set_declared_kind(

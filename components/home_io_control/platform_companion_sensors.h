@@ -46,6 +46,9 @@ class IOHomeCompanionTextSensor : public text_sensor::TextSensor, public Compone
   [[nodiscard]] float get_setup_priority() const override { return setup_priority::DATA; }
 };
 
+/// Copy a generated marker to the dedicated local web endpoint, when available.
+void update_local_web_metadata(const text_sensor::TextSensor &sensor, const std::string &value);
+
 /// Read-only classification of a configured two-way cover for the local web UI.
 /// This is configuration metadata with a registry/contact consistency check, NOT a proof
 /// of the physical product identity. It sends no radio commands and never publishes keys.
@@ -95,6 +98,7 @@ class IOHomeCoverKindTextSensor : public IOHomeCompanionTextSensor {
         (this->cover_observation_ ? std::string(":") + observation : std::string()) + evidence;
     if (value != this->last_metadata_) {
       this->last_metadata_ = value;
+      update_local_web_metadata(*this, value);
       this->publish_state(value);
     }
   }
@@ -292,3 +296,4 @@ class IOHomeLastCommandSourceTextSensor : public IOHomeCompanionTextSensor {
 
 }  // namespace home_io_control
 }  // namespace esphome
+

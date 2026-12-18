@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement, splitEvidence, evidenceFor, statusAge, evidenceChanges, trackingText} from "../../config/examples/io-web-dashboard.mjs";
+import {parseLocalMetadata,isLocalMetadataMarker,entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement, splitEvidence, evidenceFor, statusAge, evidenceChanges, trackingText} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -283,4 +283,25 @@ test("rc14: HTTP acceptance, unrelated observations and timeout remain unconfirm
  assert.match(trackingText(r,30000,2,true),/suivi clos/);
  assert.match(trackingText(r,100,3,true),/suivi clos/);
  assert.match(trackingText({...r,http:"uncertain",baseline:null},100,2,true),/HTTP non confirmé.*télémétrie initiale absente/);
+});
+
+
+test("rc18: only valid bounded and unique local metadata snapshots are accepted",()=>{
+ const id="text_sensor/Salon/Volet HIOC Cover Kind",state="hioc-cover-v2:roller_shutter:0:shutter:group:seen:not_closed|5000:0:0:0:0";
+ const load={id:"text_sensor/Lampe HIOC Load Kind",state:"hioc-load-v1:light:0:seen|5000:0:0:0:0"};
+ const marker={id,state};
+ const envelope=entries=>({schema:1,entries});
+ assert.equal(isLocalMetadataMarker(id),true);
+ assert.equal(isLocalMetadataMarker("sensor/Volet HIOC Cover Kind"),false);
+ assert.deepEqual(parseLocalMetadata(envelope([marker,load])),[{id,state,value:state},{...load,value:load.state}]);
+ assert.deepEqual(parseLocalMetadata(envelope([])),[]);
+ assert.equal(parseLocalMetadata({schema:2,entries:[marker]}),null);
+ assert.equal(parseLocalMetadata(envelope([marker,marker])),null);
+ assert.equal(parseLocalMetadata(envelope([{id,state:"unavailable"}])),null);
+ assert.equal(parseLocalMetadata(envelope([{id:"text_sensor/Other",state}])),null);
+ assert.equal(parseLocalMetadata(envelope([{id,state:state.replace("seen","pending")} ])),null);
+ assert.equal(parseLocalMetadata(envelope([{id,state:state+"x"}])),null);
+ assert.equal(parseLocalMetadata(envelope(Array(65).fill(marker))),null);
+ assert.equal(parseLocalMetadata(envelope([{id:"text_sensor/"+ "x".repeat(280)+" HIOC Cover Kind",state}])),null);
+ assert.equal(parseLocalMetadata(envelope([{id:"text_sensor/Portail HIOC Cover Kind",state:"hioc-cover-v2:gate_opener:58:gate:solo:pending:unknown"}]))?.length,1);
 });

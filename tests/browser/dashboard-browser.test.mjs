@@ -7,7 +7,7 @@ const engines={chromium,firefox};
 const engine=process.env.HIOC_BROWSER||"chromium";
 assert.ok(Object.hasOwn(engines,engine),"Unknown browser engine");
 let browser;
-before(async()=>{browser=await engines[engine].launch({headless:true})});
+before(async()=>{browser=await engines[engine].launch({headless:true,...(process.env.HIOC_BROWSER_EXECUTABLE?{executablePath:process.env.HIOC_BROWSER_EXECUTABLE}:{})})});
 after(async()=>{await browser?.close()});
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label="condition",timeout=9000){
@@ -31,6 +31,7 @@ async function withMock(fn,viewport={width:1100,height:800},initial=fixture()){
     await page.goto(mock.url,{waitUntil:"domcontentloaded"});
     await until(async()=>((await page.locator("#hioc-status").textContent())||"").includes("Connecté en local"),"SSE ready");
     await page.locator("#hioc-devices h3").filter({hasText:"Volet Salon"}).first().waitFor();
+    await until(()=>group(card(page,"Volet Salon")).isEnabled(),"local metadata ready");
     await fn(page,mock);
     assert.deepEqual(errors,[],"uncaught browser errors");
     assert.deepEqual(external,[],"unexpected external requests");
@@ -153,3 +154,29 @@ test("charge : 40 équipements supplémentaires et navigation sans action",{time
    assert.deepEqual(m.posts,[]);
  },{width:1280,height:800},initial);
 });
+
+
+
+test("rc18 : absence de métadonnées, refus par défaut et arrêt individuel",{timeout:35000},async()=>withMock(async(p,m)=>{
+  const salon=card(p,"Volet Salon");
+  await group(salon).check();
+  m.setMetadataAvailable(false);
+  // A legacy or forged SSE marker cannot restore the authorization. A new GET must
+  // succeed just before dispatch, even if the cached UI was still enabled at click time.
+  m.emitPublic(coverMarker(ids.salon,"roller_shutter",0,"shutter",true));
+  await button(salon,"Ouvrir").evaluate(el=>el.click());
+  await assertText(p.locator("#hioc-status"),/Métadonnées indisponibles/);
+  assert.deepEqual(m.posts,[]);
+  await until(()=>button(salon,"Ouvrir").isDisabled(),"movement disabled");
+  assert.equal(await button(salon,"Arrêter").isEnabled(),true);
+  m.emitPublic(coverMarker(ids.salon,"roller_shutter",0,"shutter",true));
+  await pause(500);
+  assert.equal(await button(salon,"Ouvrir").isDisabled(),true);
+  await button(salon,"Arrêter").click();
+  await until(()=>m.posts.length===1,"individual stop still available");
+  assert.equal(m.posts[0],"/cover/Volet%20Salon/stop");
+  m.setMetadataAvailable(true);
+  await until(()=>group(salon).isEnabled(),"metadata recovered");
+  assert.equal(await group(salon).isChecked(),false);
+  assert.equal(await p.getByText("HIOC Cover Kind",{exact:false}).count(),0);
+}));

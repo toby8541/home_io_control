@@ -10,8 +10,66 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
+#if defined(USE_WEBSERVER) && defined(USE_WEBSERVER_AUTH) && defined(USE_ESP32)
+#include "esphome/components/web_server_base/web_server_base.h"
+#include "local_web_metadata.h"
+#ifdef USE_DEVICES
+#include "esphome/core/device.h"
+#endif
+#endif
+
 namespace esphome {
 namespace home_io_control {
+
+#if defined(USE_WEBSERVER) && defined(USE_WEBSERVER_AUTH) && defined(USE_ESP32)
+namespace {
+class LocalMetadataHandler final : public AsyncWebHandler {
+ public:
+  bool canHandle(AsyncWebServerRequest *request) const override {
+    char buffer[AsyncWebServerRequest::URL_BUF_SIZE];
+    return request->method() == HTTP_GET && request->url_to(buffer) == "/hioc/metadata";
+  }
+
+  void handleRequest(AsyncWebServerRequest *request) override {
+    auto body = this->metadata.snapshot();
+    if (body.empty()) {
+      request->send(503);
+      return;
+    }
+    auto *response = request->beginResponse(200, "application/json", body);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  }
+
+  LocalWebMetadata metadata;
+};
+}  // namespace
+
+void update_local_web_metadata(const text_sensor::TextSensor &sensor, const std::string &value) {
+  // Register only through ESPHome's auth/origin guard; never publish all internal entities.
+  auto *base = web_server_base::global_web_server_base;
+  if (base == nullptr)
+    return;
+  static LocalMetadataHandler *handler = nullptr;
+  if (handler == nullptr) {
+    handler = new LocalMetadataHandler();
+    base->add_handler(handler);
+  }
+  std::string id = "text_sensor/";
+#ifdef USE_DEVICES
+  if (auto *device = sensor.get_device(); device != nullptr) {
+    id += device->get_name();
+    id += '/';
+  }
+#endif
+  char name[ESPHOME_FRIENDLY_NAME_MAX_LEN + 1];
+  sensor.write_name_to(name, sizeof(name));
+  id += name;
+  handler->metadata.update(&sensor, id, value);
+}
+#else
+void update_local_web_metadata(const text_sensor::TextSensor &, const std::string &) {}
+#endif
 
 // Each dump_config() keeps its own log tag as a `static` function-local constant: the ESPHome
 // LOG_SENSOR / LOG_TEXT_SENSOR macros expand to a bare `TAG` identifier, so one shared file-scope
@@ -165,3 +223,4 @@ void IOHomeLastCommandSourceTextSensor::dump_config() {
 
 }  // namespace home_io_control
 }  // namespace esphome
+

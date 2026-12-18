@@ -22,6 +22,7 @@ import esphome.config_validation as cv
 from esphome.components import binary_sensor, number, select, sensor, switch, text_sensor
 from esphome.const import (
     CONF_DISABLED_BY_DEFAULT,
+    CONF_INTERNAL,
     CONF_ID,
     CONF_NAME,
     ENTITY_CATEGORY_CONFIG,
@@ -571,7 +572,7 @@ async def create_web_load_kind(config, parent):
         new_entity=text_sensor.new_text_sensor,
         id_key=CONF_WEB_LOAD_KIND_ID,
         name=companion_entity_name(config, "HIOC Load Kind"),
-        overrides={CONF_DISABLED_BY_DEFAULT: False},
+        overrides={CONF_INTERNAL: True, CONF_DISABLED_BY_DEFAULT: True},
     )
     cg.add(metadata.set_declared_kind(
         f"hioc-load-v1:{kind}:{subtype}", config[CONF_DEVICE_TYPE], subtype

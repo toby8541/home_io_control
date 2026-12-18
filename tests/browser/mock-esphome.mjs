@@ -41,7 +41,8 @@ export async function startMock(port=0,initial=fixture()){
     const prefix="/"+id.split("/").map(encodeURIComponent).join("/");
     return (id.startsWith("cover/")?["open","close","stop","set"]:["turn_on","turn_off"]).map(a=>prefix+"/"+a);
   }));
-  let available=true,uptime=100,onPost=()=>200;
+  let available=true,uptime=100,onPost=()=>200,metadataAvailable=true;
+  const marker=id=>/^text_sensor\/(?:[^/]+\/)?[^/]+ HIOC (?:Cover|Load) Kind$/.test(id);
   function broadcast(event,data){
     for(const res of clients)if(!res.destroyed)res.write("event: "+event+"\ndata: "+JSON.stringify(data)+"\n\n");
   }
@@ -55,13 +56,18 @@ export async function startMock(port=0,initial=fixture()){
     if(req.method==="GET"&&url.pathname==="/dashboard.mjs"){
       res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});res.end(source);return;
     }
+    if(req.method==="GET"&&url.pathname==="/hioc/metadata"){
+      if(!available||!metadataAvailable){res.writeHead(503);res.end();return}
+      const entries=[...entities.values()].filter(e=>marker(e.id)).map(e=>({id:e.id,state:e.state??e.value}));
+      res.writeHead(200,{"Content-Type":"application/json"});res.end(JSON.stringify({schema:1,entries}));return;
+    }
     if(req.method==="GET"&&url.pathname==="/events"){
       if(!available){res.writeHead(204);res.end();return}
       res.writeHead(200,{"Content-Type":"text/event-stream","Connection":"keep-alive","X-Accel-Buffering":"no"});
       res.write("retry: 250\n\n");
       clients.add(res);res.on("close",()=>clients.delete(res));
       res.write("event: ping\ndata: "+JSON.stringify({uptime})+"\n\n");
-      for(const value of entities.values())res.write("event: state\ndata: "+JSON.stringify(value)+"\n\n");
+      for(const value of entities.values())if(!marker(value.id))res.write("event: state\ndata: "+JSON.stringify(value)+"\n\n");
       return;
     }
     if(req.method==="POST"){
@@ -79,7 +85,9 @@ export async function startMock(port=0,initial=fixture()){
   return {
     url:"http://127.0.0.1:"+server.address().port,posts,
     setPostHandler(fn){onPost=fn},
-    emit(e){entities.set(e.id,{...entities.get(e.id),...e});broadcast("state",e)},
+    emit(e){entities.set(e.id,{...entities.get(e.id),...e});if(!marker(e.id))broadcast("state",e)},
+    setMetadataAvailable(value){metadataAvailable=value},
+    emitPublic(e){broadcast("state",e)},
     ping(n){uptime=n;broadcast("ping",{uptime})},
     disconnect(){available=false;for(const res of clients)res.end();clients.clear()},
     resume(){available=true},
@@ -93,3 +101,4 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   process.on("SIGINT",async()=>{await mock.close();process.exitCode=0});
   process.on("SIGTERM",async()=>{await mock.close();process.exitCode=0});
 }
+

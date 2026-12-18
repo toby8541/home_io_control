@@ -27,6 +27,16 @@ class ProfileSecurityTests(unittest.TestCase):
         for s in ('type: digest','username: !secret io_web_user','password: !secret io_web_password','log: false','include_internal: false','enable_private_network_access: false','ota: false','css_url: ""','js_url: ""'):
             self.assertIn(s,web)
         self.assertNotIn("allowed_origins:",web)
+    def test_local_metadata_is_internal_and_authenticated(self):
+        component=ROOT/"components/home_io_control"
+        for filename, marker in (("cover.py","HIOC Cover Kind"),("platform_common.py","HIOC Load Kind")):
+            source=(component/filename).read_text(encoding="utf-8")
+            self.assertRegex(source, r'name=companion_entity_name\(config, "'+marker+r'"\),\s+overrides=\{CONF_INTERNAL: True, CONF_DISABLED_BY_DEFAULT: True\}')
+        source=(component/"platform_companion_sensors.cpp").read_text(encoding="utf-8")
+        self.assertIn("defined(USE_WEBSERVER_AUTH)",source)
+        self.assertIn("base->add_handler(handler);",source)
+        self.assertNotIn("add_handler_without_auth(",source)
+        self.assertIn('request->method() == HTTP_GET',source)
     def test_no_tracked_secrets(self):
         names=subprocess.check_output(["git","ls-files","-z"],cwd=ROOT).decode().split("\0")
         # No actual secrets file or generated backup archive may be tracked.
@@ -34,3 +44,4 @@ class ProfileSecurityTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
