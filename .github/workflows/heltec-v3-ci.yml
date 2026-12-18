@@ -2,7 +2,7 @@ name: Heltec V3 firmware CI
 
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3, candidate/rc.19-heltec-v3]
     paths:
       - "components/**"
       - "config/examples/**"
@@ -203,6 +203,20 @@ jobs:
             fi
             if ! grep -Eq 'gate_auto_close_followup (must be between|requires gate_opener)' "$log"; then
               echo "Invalid gate fixture failed for an unexpected reason: $case"
+              exit 1
+            fi
+            rm -f "$log"
+          done
+      - name: Reject invalid pedestrian configurations
+        run: |
+          for case in optimistic subtype class type; do
+            log="$RUNNER_TEMP/pedestrian-validation-$case.log"
+            if docker run --rm -v "$RUNNER_TEMP/hioc-web:/config" ghcr.io/esphome/esphome:2026.12.1 config "/config/invalid-pedestrian-$case.yaml" >"$log" 2>&1; then
+              echo "Invalid pedestrian fixture was accepted: $case"
+              exit 1
+            fi
+            if ! grep -Fq 'gate_pedestrian_verified requires' "$log"; then
+              echo "Invalid pedestrian fixture failed for an unexpected reason: $case"
               exit 1
             fi
             rm -f "$log"

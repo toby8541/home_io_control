@@ -1,4 +1,4 @@
-# Home IO Control — profil de migration privé, v1.0.0-rc.18
+# Home IO Control — profil de migration privé, v1.0.0-rc.19
 # Heltec WiFi LoRa 32 V3 / V3.2 / V3.4, SX1262, 863-870 MHz
 # Configuration candidate : compilation et essai matériel requis.
 # Copier dans ESPHome sous io-homecontrol.yaml.
@@ -6,7 +6,7 @@
 # Pour une installation existante, récupérer ensuite l'identité de la passerelle.
 # NE PAS inclure io-web-dashboard.yaml ou tout web_server dans ce profil.
 substitutions:
-  hioc_release: "1.0.0-rc.18"
+  hioc_release: "1.0.0-rc.19"
 
 esphome:
   name: io-homecontrol
@@ -41,7 +41,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/toby8541/home_io_control
-      ref: a8692d2013df0fb20761f81b88f1fa77294755a9
+      ref: f4bf5a6fea1999e0f292678c64f8a8b99a8264db
 
 spi:
   clk_pin: 9

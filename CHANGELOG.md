@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.19 — développement] — 2026-12-18
+
+- Le propriétaire confirme qu'un essai RC.18 sur son Axovia 3S io (gate_opener sous-type 58) a ouvert un seul vantail et que la fermeture automatique et l'état final fermé étaient corrects. Ce résultat matériel ne certifie pas les autres modèles.
+- Option volontaire `gate_pedestrian_verified: true` : bouton natif Pedestrian Position activé par défaut pour ce portail explicitement identifié, sans changer l'identifiant ni l'implémentation radio existante.
+- Interface locale : bouton « Ouvrir en mode piéton » dans Portails et accès uniquement, avec confirmation, snapshot authentifié cohérent et état fermé datant au plus de deux minutes. Aucun raccourci de groupe ni commande arbitraire de bouton ; aucune position intermédiaire simulée. Arrêt individuel conservé. Les restrictions UI ne remplacent pas les protections moteur ni ne filtrent l'API native.
+- Mettre à jour ensemble firmware et module web. La RC.18 reste le point de retour arrière ; CI et validation matérielle RC.19 requises.
+
 ## [1.0.0-rc.18 — développement] — 2026-12-18
 
 - Les marqueurs HIOC Cover Kind et HIOC Load Kind deviennent des entités internes ; les contrôles natifs et les autres diagnostics Home Assistant restent inchangés.

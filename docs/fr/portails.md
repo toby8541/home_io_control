@@ -20,7 +20,7 @@ Ne pas copier cet identifiant fictif. La rc.10 génère un compagnon texte `<Nom
 
 ## Commandes
 
-Page Portails et accès : ouverture, arrêt, fermeture individuels. Pas de curseur de pourcentage. Les commandes de mouvement sont confirmées et exigent un compagnon seen ; arrêt individuel disponible lorsque le flux local est actif. Les indications « Fermé » / « Non fermé » sont des états publiés, pas des preuves physiques ; état non confirmé si le serveur déclare assumed_state ou si le flux/companion manque. L'interface affiche les diagnostics associés quand présents. Ouverture piétonne et éclairage spécifique reportés jusqu'à vérification du modèle et de ses capacités. Pas de neutralisation des protections.
+Page Portails et accès : ouverture, arrêt, fermeture individuels. Pas de curseur de pourcentage. Les commandes de mouvement sont confirmées et exigent un compagnon seen ; arrêt individuel disponible lorsque le flux local est actif. Les indications « Fermé » / « Non fermé » sont des états publiés, pas des preuves physiques ; état non confirmé si le serveur déclare assumed_state ou si le flux/companion manque. L'interface affiche les diagnostics associés quand présents. Depuis rc.19, ouverture piétonne opt-in après vérification matérielle ; éclairage spécifique à vérifier indépendamment. Pas de neutralisation des protections.
 
 ## Exclusion stricte des groupes
 
@@ -80,3 +80,7 @@ Essai sous surveillance : conserver la fermeture automatique moteur de 10 s, ouv
 ## Métadonnées locales (rc.18)
 
 La rc.18 conserve le suivi automatique rc.17 sans changer les sondages radio. Les marqueurs techniques sont internes à ESPHome ; la page locale authentifiée lit leur snapshot toutes les 3 s lorsque visible. Voir [mise à jour conjointe](metadonnees-locales-rc18.md).
+
+## Ouverture piétonne (rc.19)
+
+Voir [activation et validation rc.19](ouverture-pietonne-rc19.md). La commande de déplacement partiel existante est conservée ; le retour d’état ne distingue pas nécessairement un vantail ouvert de deux vantaux ouverts.

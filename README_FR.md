@@ -1,8 +1,8 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.18 (18 décembre 2026). CI et validation matérielle requises.**
+**Version candidate : v1.0.0-rc.19 (18 décembre 2026). CI et validation matérielle requises.**
 
-Nouveauté : les marqueurs techniques du tableau de bord restent internes à ESPHome et sont lus par le web local authentifié, sans polluer l’activité Home Assistant. Le suivi de fermeture automatique rc.17 est conservé. Voir [métadonnées locales rc.18](docs/fr/metadonnees-locales-rc18.md).
+Nouveauté : ouverture piétonne activable explicitement pour un portail vérifié (Axovia 3S io, sous-type 58), bouton natif Home Assistant et commande locale dédiée. Code radio et suivi automatique rc.17 inchangés. Voir [ouverture piétonne rc.19](docs/fr/ouverture-pietonne-rc19.md). Les [métadonnées internes rc.18](docs/fr/metadonnees-locales-rc18.md) restent hors de l’activité HA.
 
 Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
 
