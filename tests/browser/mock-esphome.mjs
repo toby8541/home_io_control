@@ -41,6 +41,7 @@ export async function startMock(port=0,initial=fixture()){
     const prefix="/"+id.split("/").map(encodeURIComponent).join("/");
     return (id.startsWith("cover/")?["open","close","stop","set"]:["turn_on","turn_off"]).map(a=>prefix+"/"+a);
   }));
+  allowed.add("/button/Volet%20trompeur%20Pedestrian%20Position/press");
   let available=true,uptime=100,onPost=()=>200,metadataAvailable=true;
   const marker=id=>/^text_sensor\/(?:[^/]+\/)?[^/]+ HIOC (?:Cover|Load) Kind$/.test(id);
   function broadcast(event,data){

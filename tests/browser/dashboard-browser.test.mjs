@@ -180,3 +180,40 @@ test("rc18 : absence de métadonnées, refus par défaut et arrêt individuel",{
   assert.equal(await group(salon).isChecked(),false);
   assert.equal(await p.getByText("HIOC Cover Kind",{exact:false}).count(),0);
 }));
+
+test("rc19 : ouverture piétonne spécifique au portail vérifié et nouvelle validation au clic",{timeout:45000},async()=>{
+ const gateMarker=(status="seen",observation="closed",evidence="|99000:0:0:0:0")=>{
+   const e=coverMarker(ids.gate,"gate_opener",58,"gate",false,status,observation,evidence);
+   const v=e.value.replace("hioc-cover-v2:","hioc-cover-v3:");return {...e,state:v,value:v};
+ };
+ const verified=gateMarker();
+ const initial=fixture().map(e=>e.id===verified.id?verified:e);
+ await withMock(async(p,m)=>{
+   await pageTab(p,"Portails et accès").click();
+   const gate=card(p,"Volet trompeur","#hioc-access");
+   const pedestrian=button(gate,"Ouvrir en mode piéton");
+   await until(()=>pedestrian.isEnabled(),"verified pedestrian");
+   assert.equal(await card(p,"Garage","#hioc-access").getByRole("button",{name:"Ouvrir en mode piéton",exact:true}).count(),0);
+   assert.equal(await group(gate).count(),0);
+   // Fresh confirmation sends exactly the generated native button POST, not cover/open.
+   await pedestrian.click();
+   await until(()=>m.posts.length===1,"pedestrian POST");
+   assert.equal(m.posts[0],"/button/Volet%20trompeur%20Pedestrian%20Position/press");
+   await until(()=>pedestrian.isDisabled(),"no repeat on same status");
+   m.emit(gateMarker("seen","moving","|100100:0:0:0:0"));
+   await until(()=>pedestrian.isDisabled(),"moving blocks pedestrian");
+   m.ping(400);
+   m.emit(gateMarker("seen","closed","|99000:0:0:0:0"));
+   await assertText(gate.locator(".value"),/Observation non récente/);
+   assert.equal(await pedestrian.isDisabled(),true);
+   m.emit(gateMarker("seen","closed","|399000:0:0:0:0"));
+   await until(()=>pedestrian.isEnabled(),"fresh closed");
+   m.emit(gateMarker("conflict","unknown",""));
+   await pedestrian.evaluate(el=>el.click());
+   await until(()=>pedestrian.isDisabled(),"conflict blocks dispatch");
+   assert.equal(m.posts.length,1);
+   await button(gate,"Arrêter").click();
+   await until(()=>m.posts.length===2,"stop remains available");
+   assert.equal(m.posts[1],"/cover/Volet%20trompeur/stop");
+ },{width:390,height:844},initial);
+});

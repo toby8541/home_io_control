@@ -66,6 +66,7 @@ CONF_TRAVEL_SPEED_SELECT_ID = "_travel_speed_select_id"
 CONF_OPTIMISTIC_STATE = "optimistic_state"
 CONF_STATUS_REFRESH_INTERVAL = "status_refresh_interval"
 CONF_GATE_AUTO_CLOSE_FOLLOWUP = "gate_auto_close_followup"
+CONF_GATE_PEDESTRIAN_VERIFIED = "gate_pedestrian_verified"
 CONF_BATTERY = "battery"
 CONF_AUTOMATION_LOCK = "automation_lock"
 CONF_AUTOMATION_LOCK_SENSOR_ID = "_automation_lock_sensor_id"
@@ -119,9 +120,8 @@ CoverCommand = home_io_control_ns.enum("CoverCommand", is_class=True)
 NAMED_POSITION_BUTTONS = {
     "FAVORITE": (CONF_FAVORITE_BUTTON_ID, "favorite_button", "Favorite Position", False),
     "VENT": (CONF_VENT_BUTTON_ID, "vent_button", "Ventilation Position", False),
-    # Disabled by default: the pedestrian value is experimental (no public source), and a garage
-    # opener runs only the partial position stored in it (issue #163). The user enables them in
-    # Home Assistant.
+    # Keep the existing named buttons and IDs. Pedestrian remains disabled by default unless
+    # the user explicitly confirms this exact gate configuration in YAML; other models are unverified.
     "PEDESTRIAN": (CONF_PEDESTRIAN_BUTTON_ID, "pedestrian_button", "Pedestrian Position", True),
     "PARTIAL": (CONF_PARTIAL_BUTTON_ID, "partial_button", "Partial Position", True),
 }
@@ -219,6 +219,20 @@ def _validate_gate_auto_close_followup(config):
     return config
 
 
+def _validate_gate_pedestrian_verified(config):
+    if not config.get(CONF_GATE_PEDESTRIAN_VERIFIED, False):
+        return config
+    if (not _wants_web_cover_kind(config)
+            or device_type_name(config[CONF_DEVICE_TYPE]) != "gate_opener"
+            or config[CONF_SUBTYPE] != 58
+            or config.get(CONF_DEVICE_CLASS) != "gate"
+            or config[CONF_OPTIMISTIC_STATE]
+            or not has_feature(NAMED_POSITION_FEATURES["PEDESTRIAN"])(config)):
+        raise cv.Invalid("gate_pedestrian_verified requires an explicitly named gate_opener subtype 58, "
+                         "class gate and optimistic_state: false", path=[CONF_GATE_PEDESTRIAN_VERIFIED])
+    return config
+
+
 def _inject_companion_ids(config):
     """Declare the cover companion entity IDs during schema validation for StaticVector sizing.
 
@@ -264,11 +278,13 @@ CONFIG_SCHEMA = cv.All(
     .extend({cv.Optional(CONF_AUTOMATION_LOCK): cv.boolean})
     .extend({cv.Optional(CONF_OPTIMISTIC_STATE, default=True): cv.boolean})
     .extend({cv.Optional(CONF_WEB_GROUP_VERIFIED, default=False): cv.boolean})
+    .extend({cv.Optional(CONF_GATE_PEDESTRIAN_VERIFIED, default=False): cv.boolean})
     .extend(cv.COMPONENT_SCHEMA),
     validate_device_model,
     _default_device_class,
     _validate_web_group,
     _validate_gate_auto_close_followup,
+    _validate_gate_pedestrian_verified,
     functools.partial(validate_optional_keys, platform=COVER_PLATFORM),
     deprecated_key(CONF_SILENT, _silent_replacement),
     warn_if_experimental_kind,
@@ -359,6 +375,9 @@ async def to_code(config):
     for key, (config_key, _suffix, name, disabled) in NAMED_POSITION_BUTTONS.items():
         if config_key not in config:
             continue
+        # Keep the button name and ID stable for existing Home Assistant registrations.
+        if key == "PEDESTRIAN" and config[CONF_GATE_PEDESTRIAN_VERIFIED]:
+            disabled = False
         position_button = await create_companion(
             config,
             parent,
@@ -387,8 +406,11 @@ async def to_code(config):
             overrides={CONF_INTERNAL: True, CONF_DISABLED_BY_DEFAULT: True},
         )
         group = "group" if config[CONF_WEB_GROUP_VERIFIED] else "solo"
+        # v3 is a narrow schema marker: owner-verified pedestrian command for this gate.
+        # All other covers keep the existing v2 format. The runtime/radio code is unchanged.
+        version = "v3" if config[CONF_GATE_PEDESTRIAN_VERIFIED] else "v2"
         cg.add(metadata.set_declared_kind(
-            f"hioc-cover-v2:{kind}:{subtype}:{klass}:{group}",
+            f"hioc-cover-{version}:{kind}:{subtype}:{klass}:{group}",
             config[CONF_DEVICE_TYPE], subtype
         ))
         cg.add(metadata.set_cover_observation(True))

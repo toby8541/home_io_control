@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseLocalMetadata,isLocalMetadataMarker,entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement, splitEvidence, evidenceFor, statusAge, evidenceChanges, trackingText} from "../../config/examples/io-web-dashboard.mjs";
+import {pedestrianCommandPath,parseLocalMetadata,isLocalMetadataMarker,entityParts, coverPath, positionPercent, translateState, category, mergeState, systemField, formatSystemValue, normalizeName, MIGRATION_STEPS, migrationProgress, migrationTransition, parseScanReport, generateDeviceYaml, validDeviceName, RADIO_FIELDS, radioMetric, groupRadioDiagnostics, radioValue, formatRadioValue, radioIssueAdvice, explicitPosition, localCommandPath, groupCoverTargets, coverMetadata, coverKindMarkerId, isAccessCover, groupEligible, groupCommandPath, accessState, loadKindMarkerId, loadEligible, validatedMovement, splitEvidence, evidenceFor, statusAge, evidenceChanges, trackingText} from "../../config/examples/io-web-dashboard.mjs";
 test("identifiants et chemins ESPHome",()=>{
  assert.equal(entityParts("cover/Séjour/Volet Nord").name,"Volet Nord");
  assert.equal(coverPath("cover/Séjour/Volet Nord","stop"),"/cover/S%C3%A9jour/Volet%20Nord/stop");
@@ -304,4 +304,33 @@ test("rc18: only valid bounded and unique local metadata snapshots are accepted"
  assert.equal(parseLocalMetadata(envelope(Array(65).fill(marker))),null);
  assert.equal(parseLocalMetadata(envelope([{id:"text_sensor/"+ "x".repeat(280)+" HIOC Cover Kind",state}])),null);
  assert.equal(parseLocalMetadata(envelope([{id:"text_sensor/Portail HIOC Cover Kind",state:"hioc-cover-v2:gate_opener:58:gate:solo:pending:unknown"}]))?.length,1);
+});
+
+test("rc19: verified pedestrian commands only use the related native button, with fresh closed status",()=>{
+ const gate={id:"cover/Entrée/Portail Axovia",current_operation:"IDLE"};
+ const id=coverKindMarkerId(gate),state="hioc-cover-v3:gate_opener:58:gate:solo:seen:closed|99000:0:0:0:0";
+ const marker={id,state,value:state},all=[gate,marker];
+ const path="/button/Entr%C3%A9e/Portail%20Axovia%20Pedestrian%20Position/press";
+ assert.equal(pedestrianCommandPath(gate,all,100),path);
+ assert.equal(coverMetadata(gate,all).pedestrianVerified,true);
+ assert.equal(groupEligible(gate,all),false);
+ assert.equal(localCommandPath(gate,"pedestrian",undefined,false,coverMetadata(gate,all)),null);
+ const replace=(from,to)=>{const v=state.replace(from,to);return {id,state:v,value:v}};
+ for(const other of [replace("v3","v2"),replace("closed","moving"),replace("closed","not_closed"),
+     replace("closed","unknown"),replace("gate_opener:58:gate","garage_opener:58:garage"),
+     replace("gate_opener:58","gate_opener:0"),replace(":solo:",":group:")]){
+   assert.equal(pedestrianCommandPath(gate,[gate,other],100),null);
+ }
+ const conflict=replace("seen:closed|99000:0:0:0:0","conflict:unknown");
+ assert.equal(pedestrianCommandPath(gate,[gate,conflict],100),null);
+ assert.equal(pedestrianCommandPath(gate,[gate,marker,marker],100),null);
+ assert.equal(pedestrianCommandPath(gate,[gate],100),null);
+ assert.equal(pedestrianCommandPath(gate,all,221),null);
+ assert.equal(pedestrianCommandPath(gate,all,null),null);
+ assert.equal(pedestrianCommandPath(gate,all,50),null);
+ assert.equal(pedestrianCommandPath({...gate,current_operation:"OPENING"},all,100),null);
+ assert.equal(localCommandPath(gate,"stop"),"/cover/Entr%C3%A9e/Portail%20Axovia/stop");
+ assert.equal(parseLocalMetadata({schema:1,entries:[{id,state}]}).length,1);
+ assert.equal(parseLocalMetadata({schema:1,entries:[{id,state:state.replace("gate_opener:58:gate","garage_opener:58:garage")}]}),null);
+ assert.equal(parseLocalMetadata({schema:1,entries:[{id,state:state.replace(":solo:",":group:")}]}),null);
 });

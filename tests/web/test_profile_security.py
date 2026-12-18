@@ -18,6 +18,7 @@ class ProfileSecurityTests(unittest.TestCase):
             self.assertIn("system_key: !secret io_system_key",text)
             self.assertNotIn("web_group_verified: true",text)
             self.assertNotIn("web_load_verified: true",text)
+            self.assertNotIn("gate_pedestrian_verified: true",text)
         self.assertNotIn("hioc_web:",migration)
         self.assertNotIn("\nweb_server:",migration)
         self.assertIn("hioc_web: !include io-web-dashboard.yaml",daily)

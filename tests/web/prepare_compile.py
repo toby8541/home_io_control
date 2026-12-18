@@ -45,6 +45,7 @@ cover:
     optimistic_state: false
     status_refresh_interval: 1min
     gate_auto_close_followup: 60s
+    gate_pedestrian_verified: true
 
 light:
   - platform: home_io_control
@@ -76,6 +77,20 @@ for case, before, after in (
     if starter.count(before) != 1:
         raise SystemExit(f"Cannot prepare invalid gate fixture: {case}")
     (target / f"invalid-gate-{case}.yaml").write_text(starter.replace(before, after), encoding="utf-8")
+
+# Isolate RC.19 validation from the independent gate-followup restriction.
+pedestrian_starter = starter.replace("    gate_auto_close_followup: 60s\n", "")
+for case, before, after in (
+    ("optimistic", "optimistic_state: false", "optimistic_state: true"),
+    ("subtype", "io_subtype: 58", "io_subtype: 0"),
+    ("class", "io_subtype: 58", "io_subtype: 58\n    device_class: shutter"),
+    ("type", 'io_device_type: "gate_opener"\n    io_subtype: 58',
+     'io_device_type: "roller_shutter"\n    io_subtype: 0'),
+):
+    if pedestrian_starter.count(before) != 1:
+        raise SystemExit(f"Cannot prepare invalid pedestrian fixture: {case}")
+    (target / f"invalid-pedestrian-{case}.yaml").write_text(
+        pedestrian_starter.replace(before, after), encoding="utf-8")
 
 for filename in ("io-web-dashboard.yaml", "io-web-dashboard.mjs", "io-oled-heltec-v3.yaml", "hioc-oled-render.h"):
     shutil.copyfile(examples / filename, target / filename)
