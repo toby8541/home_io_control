@@ -4,8 +4,8 @@ Version candidate web (non validée sur matériel). Ce module optionnel utilise 
 
 ## Installation
 
-1. Installer et valider d'abord [la passerelle de base](installation.md) en mode privé sans web. Suivre [la migration](migration-tahoma.md), puis utiliser le profil quotidien avec récupération désactivée. Cible CI : ESPHome 2026.11.3.
-2. Télécharger [io-web-dashboard.yaml](../../config/examples/io-web-dashboard.yaml) et [io-web-dashboard.mjs](../../config/examples/io-web-dashboard.mjs) depuis la branche feature/web-dashboard. Copier les deux dans le dossier ESPHome à côté du YAML de la passerelle. Ne pas inclure les fichiers à partir d'une URL au moment de l'exécution.
+1. Installer et valider d'abord [la passerelle de base](installation.md) en mode privé sans web. Suivre [la migration](migration-tahoma.md), puis utiliser le profil quotidien avec récupération désactivée. Cible CI : ESPHome 2026.12.1.
+2. Télécharger [io-web-dashboard.yaml](../../config/examples/io-web-dashboard.yaml) et [io-web-dashboard.mjs](../../config/examples/io-web-dashboard.mjs) depuis la même révision candidate que les profils utilisés. Copier les deux dans le dossier ESPHome à côté du YAML de la passerelle. Ne pas inclure les fichiers à partir d'une URL au moment de l'exécution.
 3. Ajouter à secrets.yaml local, avec des valeurs uniques, jamais dans GitHub :
 
 ```yaml
@@ -20,7 +20,7 @@ packages:
   hioc_web: !include io-web-dashboard.yaml
 ```
 
-Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier utilise js_include, pas le mode local de l'interface standard : le JavaScript personnalisé est intégré au firmware. Pour conserver le composant du fork, utiliser la branche feature/web-dashboard ou un SHA validé lors des essais.
+Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier utilise js_include, pas le mode local de l'interface standard : le JavaScript personnalisé est intégré au firmware. Conserver le SHA du composant épinglé dans le manifeste de la version utilisée, sans remplacer cette référence par une branche mouvante.
 
 5. Valider, compiler puis installer en OTA native. Ouvrir http://io-homecontrol.local/ ou l'adresse IP de la carte, puis s'authentifier. Les ressources web sont intégrées, aucun CDN à joindre après installation.
 
@@ -35,6 +35,8 @@ Ne pas activer un second bloc web_server, ni un serveur OTA web. Le fichier util
 - Aucun appareil fictif. La liste montre les entités configurées/publiées, pas un scan radio brut.
 
 - Page Migration : checklist manuelle, sans saisie de clé ni appel radio, sans persistance des confirmations. Voir [le guide](migration-tahoma.md).
+
+- **Ajouter un appareil** : assistant débutant qui distingue un appareil neuf, un appareil déjà associé à la clé IO, un appareil encore rattaché à une autre box et un protocole inconnu. Il guide la préparation et la détection depuis ESPHome / Home Assistant, sans appel radio depuis le navigateur. Le résultat expurgé du scan peut ensuite être importé, nommé et exporté en YAML.
 
 - Page Configuration : import manuel du message expurgé Scan Paired Devices, sélection/renommage des nouveaux appareils compatibles et brouillon YAML groupé. Voir [gestionnaire d'équipements](gestionnaire-equipements.md).
 

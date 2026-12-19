@@ -2,6 +2,17 @@
 
 Le gestionnaire transforme localement un rapport de découverte expurgé en brouillon YAML. Il ne lance aucune émission radio et ne modifie aucun fichier de configuration. L'objectif est de simplifier la migration TaHoma tout en conservant la séparation de sécurité rc.4.
 
+## Assistant « Ajouter un appareil »
+
+Dans le tableau de bord, ouvrir **Ajouter un appareil** depuis la navigation ou la page Équipements. Choisir la situation réelle :
+
+- **Appareil neuf ou sur télécommande seule :** préparer un profil temporaire privé sans serveur web, avec découverte activée et récupération désactivée. Conserver les secrets et les appareils existants. Suivre la notice du produit pour une seule fenêtre d'association, puis déclencher Discover & Pair dans ESPHome / Home Assistant. Consulter le résultat, faire le scan, revenir au profil quotidien et importer le rapport dans Configuration. La page web est indisponible pendant le profil privé et la progression du guide est volatile. Ouvrir « Conserver les instructions hors ligne », sélectionner le texte puis le copier dans un document local avant le changement de profil.
+- **Appareil déjà associé à la clé de la passerelle :** ne pas réappairer. Écouter l'événement de résultat dans Home Assistant et lancer l'action native Scan Paired Devices. Cette action est disponible indépendamment du bouton, y compris dans le profil quotidien. Le nom de l'action dépend du nom ESPHome du nœud.
+- **Appareil associé à une autre box dont la clé est inconnue :** conserver cette box et les télécommandes. Le guide renvoie vers la migration privée, sans transfert automatique.
+- **Protocole ou compatibilité inconnus :** identifier le modèle et suivre sa documentation. Les appareils RTS et Zigbee ne sont pas pris en charge par ce moteur IO ; certains modèles IO, 1W ou à clé individuelle demandent une méthode dédiée.
+
+Le parcours ne lance aucun scan, appairage, mouvement ou flash par lui-même. Les étapes sont les actions à effectuer, et non une preuve qu'elles ont été effectuées. Une fois le rapport importé, les profils d'appareil sont présentés avec des noms de types français et un statut (« À ajouter », « Déjà configuré », « À vérifier »). Choisir les appareils reconnus, leur attribuer un nom, copier le brouillon, puis suivre les instructions ESPHome de validation et d'installation. Les types non pris en charge restent à traiter manuellement. Les fichiers de secrets ne sont jamais nécessaires dans cet assistant.
+
 ## Découverte et importation
 
 1. Depuis le profil migration privé, suivre [la procédure de migration](migration-tahoma.md). Dans Home Assistant, écouter l'événement `esphome.home_io_control_action_result` (Outils de développement → Événements). Déclencher manuellement Scan Paired Devices depuis ESPHome/HA, sur son installation. Attendre le résultat correspondant à `scan_paired_devices`. Copier uniquement le contenu texte du champ `message`, pas le JSON entier ni les journaux.

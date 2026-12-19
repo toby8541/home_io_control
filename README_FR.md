@@ -1,8 +1,10 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.19 (18 décembre 2026). CI et validation matérielle requises.**
+**Version candidate : v1.0.0-rc.20 (19 décembre 2026). Compilations locales réussies (ESPHome 2026.12.1) ; CI et validation matérielle requises.**
 
-Nouveauté : ouverture piétonne activable explicitement pour un portail vérifié (Axovia 3S io, sous-type 58), bouton natif Home Assistant et commande locale dédiée. Code radio et suivi automatique rc.17 inchangés. Voir [ouverture piétonne rc.19](docs/fr/ouverture-pietonne-rc19.md). Les [métadonnées internes rc.18](docs/fr/metadonnees-locales-rc18.md) restent hors de l’activité HA.
+Nouveauté : [assistant guidé d'ajout d'appareils IO](docs/fr/gestionnaire-equipements.md), du choix de la situation jusqu'à l'import et la configuration YAML. Les opérations radio et le flash restent dans ESPHome / Home Assistant.
+
+Depuis rc.19 : ouverture piétonne activable explicitement pour un portail vérifié (Axovia 3S io, sous-type 58), bouton natif Home Assistant et commande locale dédiée. Code radio et suivi automatique rc.17 inchangés. Voir [ouverture piétonne rc.19](docs/fr/ouverture-pietonne-rc19.md). Les [métadonnées internes rc.18](docs/fr/metadonnees-locales-rc18.md) restent hors de l’activité HA.
 
 Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/laberning/home_io_control), créé par Lars Berning et ses contributeurs, sous licence MIT. Il vise à simplifier l'installation et la maintenance d'une passerelle io-homecontrol locale dans Home Assistant, sans modifier inutilement le protocole radio.
 
@@ -14,9 +16,10 @@ Le code original et ses mentions de licence restent inchangés. Cette édition n
 - [Installation française et validation](docs/fr/installation.md)
 - [Configuration Heltec V3 sécurisée](config/examples/heltec-v3-fr.yaml)
 - [Exemple de secrets](config/examples/secrets-fr.yaml.example)
-- [Interface web locale expérimentale (branche feature)](docs/fr/interface-web.md)
+- [Interface web locale expérimentale](docs/fr/interface-web.md)
 - [Assistant de migration TaHoma et profils sécurisés](docs/fr/migration-tahoma.md)
 - [Gestionnaire d'équipements et génération YAML](docs/fr/gestionnaire-equipements.md)
+- [Essayer et mettre à jour la candidate rc.20](docs/fr/mise-a-jour-rc20.md)
 - [Sauvegarde chiffrée et restauration locale](docs/fr/sauvegarde-restauration.md)
 - [Versions, mises à jour et retour arrière](docs/fr/mises-a-jour.md)
 - [Diagnostics radio IO](docs/fr/diagnostics-radio.md)

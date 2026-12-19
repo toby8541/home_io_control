@@ -1,6 +1,6 @@
 # Feuille de route — Home IO Control (fork français)
 
-Mise à jour : 2026-12-18. Objectif : remplacer TaHoma sur les équipements IO compatibles du propriétaire, sans dépendance quotidienne au cloud. Les numéros ci-dessous sont ceux du fork, pas du projet amont. Une compilation CI ne constitue pas une validation physique.
+Mise à jour : 2026-12-19. Objectif : remplacer TaHoma sur les équipements IO compatibles du propriétaire, sans dépendance quotidienne au cloud. Les numéros ci-dessous sont ceux du fork, pas du projet amont. Une compilation CI ne constitue pas une validation physique.
 
 | Version | Objectif | État |
 |---|---|---|
@@ -16,6 +16,7 @@ Mise à jour : 2026-12-18. Objectif : remplacer TaHoma sur les équipements IO c
 | 1.0.0-rc.17 | Suivi dès le mouvement observé et direction de fermeture automatique | Tests de politique ; CI et essais matériels requis |
 | 1.0.0-rc.18 | Métadonnées techniques internes, activité HA lisible et web authentifié | Tests hôtes, CI et essais matériels requis |
 | 1.0.0-rc.19 | Ouverture piétonne opt-in, bouton HA et commande web dédiée | Essai RC.18 positif sur Axovia ; CI et validation RC.19 requises |
+| 1.0.0-rc.20 | Assistant débutant pour l'ajout d'appareils IO | Compilations locales réussies ; CI et essais physiques requis |
 | 1.0.0 | Version stable | Conditionnée aux essais réels, dont Axovia 3S io |
 
 ## rc.10 — Portails et accès

@@ -2,7 +2,7 @@ name: Heltec V3 firmware CI
 
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3, candidate/rc.19-heltec-v3]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3, candidate/rc.19-heltec-v3, candidate/rc.20-heltec-v3]
     paths:
       - "components/**"
       - "config/examples/**"

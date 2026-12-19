@@ -41,3 +41,7 @@ Les profils épinglent désormais le commit de classification des covers `25078c
 ## rc.11
 
 Les profils épinglent le commit d'accesseurs lecture seule `77cc67a4da19d01739710c73633d019bd3bceace` ; utiliser ensemble le profil, le module OLED, son en-tête et le module web rc.11 si applicable. La base protocolaire n'a pas changé.
+
+## rc.20 — assistant d'ajout
+
+Cette candidate ne modifie pas le composant radio : conserver le SHA épinglé par rc.19, `f4bf5a6fea1999e0f292678c64f8a8b99a8264db`. Le nouveau module web est embarqué lors de la compilation. Voir [le guide de passage rc.19 vers rc.20](mise-a-jour-rc20.md). La vérification en ligne continue de consulter la branche publique historique `feature/web-dashboard` et ne suit pas encore la branche candidate rc.20 ; consulter le manifeste de la branche candidate pour comparer les versions.

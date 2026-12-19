@@ -2,6 +2,13 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.20 — candidate] — 2026-12-19
+
+- Assistant « Ajouter un appareil » en français : choix entre quatre situations, instructions adaptées pour la préparation, le scan ou l'appairage privé, et aide à l'import.
+- Résultat du scan présenté avec le type français, l'identifiant et le statut ; sélection et renommage avant génération du YAML et copie locale.
+- Les instructions du parcours peuvent être conservées avant le passage au profil temporaire sans serveur web. Aucun appel radio ou flash ne part de l'assistant ; les fonctions sensibles restent dans ESPHome / Home Assistant.
+- Le composant reste épinglé à la révision radio validable de la rc.19 ; les protections et l'ouverture piétonne restent inchangées. Tests locaux réussis : 25 tests JavaScript, 27 tests Python, 9 tests Chromium, 3 tests C++ et compilation des deux profils ESPHome 2026.12.1. CI et validation matérielle rc.20 restent requises. Retour arrière : rc.19.
+
 ## [1.0.0-rc.19 — développement] — 2026-12-18
 
 - Le propriétaire confirme qu'un essai RC.18 sur son Axovia 3S io (gate_opener sous-type 58) a ouvert un seul vantail et que la fermeture automatique et l'état final fermé étaient corrects. Ce résultat matériel ne certifie pas les autres modèles.

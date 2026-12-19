@@ -334,3 +334,22 @@ test("rc19: verified pedestrian commands only use the related native button, wit
  assert.equal(parseLocalMetadata({schema:1,entries:[{id,state:state.replace("gate_opener:58:gate","garage_opener:58:garage")}]}),null);
  assert.equal(parseLocalMetadata({schema:1,entries:[{id,state:state.replace(":solo:",":group:")}]}),null);
 });
+
+test("assistant débutant : routes distinctes et jamais de fausse réussite",async()=>{
+ const { ADD_DEVICE_ROUTES,addDeviceRoute,deviceTypeLabel,formatAddDeviceGuide }=await import("../../config/examples/io-web-dashboard.mjs");
+ assert.equal(ADD_DEVICE_ROUTES.length,4);
+ assert.equal(addDeviceRoute("new").destination,"import");
+ assert.match(addDeviceRoute("new").steps[0].description,/sans serveur web/);
+ assert.match(addDeviceRoute("new").steps[0].description,/accept_foreign_pairing: false/);
+ assert.match(addDeviceRoute("same-key").steps[0].description,/Ne pas appuyer sur PROG/);
+ assert.match(addDeviceRoute("same-key").steps[2].description,/esphome\.io_homecontrol_scan_paired_devices/);
+ assert.equal(addDeviceRoute("other-hub").destination,"migration");
+ assert.equal(addDeviceRoute("unknown").destination,"restart");
+ assert.equal(addDeviceRoute("anything"),null);
+ assert.equal(formatAddDeviceGuide("anything"),"");
+ assert.match(formatAddDeviceGuide("new"),/sans serveur web[\s\S]*Discover & Pair/);
+ assert.match(formatAddDeviceGuide("same-key"),/Scan Paired Devices/);
+ assert.equal(deviceTypeLabel("gate_opener"),"Portail");
+ assert.equal(deviceTypeLabel("roller_shutter"),"Volet roulant");
+ assert.equal(deviceTypeLabel("unsupported"),"Type à vérifier");
+});

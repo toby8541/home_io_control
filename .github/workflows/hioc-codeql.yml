@@ -1,7 +1,7 @@
 name: HIOC candidate CodeQL
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.20-heltec-v3]
   pull_request:
     branches: [dev, stable]
   workflow_dispatch:
