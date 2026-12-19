@@ -45,3 +45,7 @@ Les profils épinglent le commit d'accesseurs lecture seule `77cc67a4da19d017397
 ## rc.20 — assistant d'ajout
 
 Cette candidate ne modifie pas le composant radio : conserver le SHA épinglé par rc.19, `f4bf5a6fea1999e0f292678c64f8a8b99a8264db`. Le nouveau module web est embarqué lors de la compilation. Voir [le guide de passage rc.19 vers rc.20](mise-a-jour-rc20.md). La vérification en ligne continue de consulter la branche publique historique `feature/web-dashboard` et ne suit pas encore la branche candidate rc.20 ; consulter le manifeste de la branche candidate pour comparer les versions.
+
+## rc.21 — modes simple et avancé
+
+Conserver le SHA radio de rc.20. Le nouveau profil d’appairage est privé et distinct de la migration. Pour une passerelle quotidienne existante, suivre [la mise à jour rc.21](demarrer-rc21.md#4-mise-à-jour-depuis-la-rc20) ; ne pas régénérer les clés. La vérification en ligne continue de consulter feature/web-dashboard.

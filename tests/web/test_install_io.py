@@ -56,6 +56,46 @@ class InstallerTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     w.private_write(secrets_file, b"overwrite")
 
+    def test_new_installation_uses_fresh_key_and_no_foreign_pairing(self):
+        for oled in (True, False):
+            with self.subTest(oled=oled), tempfile.TemporaryDirectory() as td:
+                dest = w.prepare(Path(td)/"fresh", self.values, oled, scenario="new")
+                private = (dest/"appairage/io-homecontrol.yaml").read_text(encoding="utf-8")
+                guide = (dest/"LISEZ-MOI.txt").read_text(encoding="utf-8")
+                self.assertIn("discover_and_pair_button: true", private)
+                self.assertIn("accept_foreign_pairing: false", private)
+                self.assertIn("scan_paired_devices_button: true", private)
+                self.assertNotIn("hioc_web:", private)
+                self.assertNotIn("web_server:", private)
+                self.assertIn("NOUVELLE INSTALLATION SANS TAHOMA", guide)
+                self.assertIn("Discover & Pair", guide)
+                self.assertNotIn("recuperation privee, remplacer", guide)
+                self.assertEqual(w.yaml.load((dest/"appairage/secrets.yaml").read_text(encoding="utf-8"), Loader=w.UniqueLoader), self.values)
+                self.assertNotIn(self.values["io_system_key"], guide)
+                self.assertEqual("hioc_oled:" in private, oled)
+                self.assertFalse((dest/"migration").exists())
+                self.assertFalse((dest/"quotidien/secrets.yaml").exists())
+    def test_new_scenario_cli(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)/"fresh"
+            with patch("builtins.input", return_value="oui"), patch.object(w,"prompt_hidden", side_effect=["PrivateSSID","SecretPassword123","SecretPassword123"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(w.main(["prepare",str(dest),"--scenario","new"]),0)
+            self.assertTrue((dest/"appairage/secrets.yaml").exists())
+            self.assertFalse((dest/"migration").exists())
+
+    def test_form_validates_without_creating_on_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            for folder, scenario, pw2 in [("bad/name","new","test12345"),("fresh","unknown","test12345"),("fresh","new","notthepassword")]:
+                with self.assertRaises(ValueError) as error:
+                    w.prepare_from_form(td, folder, scenario, "PrivateSSID", "test12345", pw2, True)
+                self.assertNotIn("test12345", str(error.exception))
+                self.assertNotIn("PrivateSSID", str(error.exception))
+            self.assertEqual(list(Path(td).iterdir()),[])
+            dest=w.prepare_from_form(td,"fresh","new","PrivateSSID","test12345","test12345",False)
+            self.assertTrue((dest/"appairage/secrets.yaml").exists())
+            with self.assertRaises(ValueError):
+                w.prepare_from_form(td,"fresh","migration","PrivateSSID","test12345","test12345",False)
+
     def test_exclude_checkout(self):
         with self.assertRaises(ValueError):
             w.prepare(ROOT/"never-created-wizard-test", self.values)

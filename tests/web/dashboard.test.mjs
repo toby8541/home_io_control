@@ -353,3 +353,30 @@ test("assistant débutant : routes distinctes et jamais de fausse réussite",asy
  assert.equal(deviceTypeLabel("roller_shutter"),"Volet roulant");
  assert.equal(deviceTypeLabel("unsupported"),"Type à vérifier");
 });
+
+test("rc21: rapport professionnel numérique, sans identifiants ni valeurs texte arbitraires",async()=>{
+ const {buildDiagnosticReport}=await import("../../config/examples/io-web-dashboard.mjs");
+ const all=[
+  {id:"cover/PRIVÉ",name:"PRIVÉ"},
+  {id:"sensor/PRIVÉ RSSI",value:-61},
+  {id:"sensor/PRIVÉ Exchange Failures",value:2},
+  {id:"text_sensor/PRIVÉ Last Commanded By",value:"ABCDEF"},
+  {id:"text_sensor/Adresse IP passerelle",value:"192.168.1.141"},
+  {id:"text_sensor/Passerelle version HIOC",value:"SECRET"},
+  {id:"sensor/Passerelle RAM libre",value:"102400 B"},
+  {id:"sensor/Passerelle fragmentation RAM",value:124},
+  {id:"sensor/Passerelle temps boucle",value:"SECRET"},
+ ];
+ const r=buildDiagnosticReport(all,true,true,15);
+ assert.equal(r.device_count,1);
+ assert.equal(r.system.heap,102400);
+ assert.equal(r.system.fragmentation,null);
+ assert.equal(r.system.loop,null);
+ assert.deepEqual(r.radio,[{index:1,rssi:-61,contact:null,failures:2,unconfirmed:null}]);
+ assert.doesNotMatch(JSON.stringify(r),/PRIVÉ|ABCDEF|192\.168|SECRET/);
+ const offline=buildDiagnosticReport(all,false,true,15);
+ assert.equal(offline.device_count,null);
+ assert.equal(offline.metadata_available,false);
+ assert.deepEqual(offline.radio,[]);
+ assert.deepEqual(offline.system,{});
+});

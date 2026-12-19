@@ -2,6 +2,14 @@
 
 Les numéros sont propres à ce fork et ne correspondent pas aux versions du projet amont. Dates au format AAAA-MM-JJ.
 
+## [1.0.0-rc.21 — candidate] — 2026-12-19
+
+- Mode Simple par défaut : navigation essentielle, choix de première installation avec/sans TaHoma, ajout étape par étape et reprise après le retour du profil privé.
+- Mode Avancé : raccourcis diagnostics/radio/système/commandes/import, groupes temporaires autorisés et instantané technique numérique copiable, sans identifiants, clés ou valeurs texte arbitraires. Aucun changement de droits ou de protections.
+- Installateur graphique local Windows (Python/Tkinter) : choix de la situation, Wi-Fi masqué, dossier neuf, génération locale des secrets et guide correspondant. Nouvelle installation sans récupération TaHoma : profil privé appairage, récupération de clé étrangère désactivée.
+- Code radio rc.19 conservé. Appairage et flash manuels via ESPHome/Home Assistant. Retours matériels rc.21 nécessaires ; retour arrière rc.20.
+- Validation locale : 26 tests JavaScript, 31 tests Python, 10 tests Chromium, 3 suites C++, 30 configurations invalides rejetées et compilation des trois profils ESPHome. L’interface de bureau Tkinter reste à vérifier visuellement sous Windows ; les tests exercés couvrent la préparation et la vérification des fichiers.
+
 ## [1.0.0-rc.20 — candidate] — 2026-12-19
 
 - Assistant « Ajouter un appareil » en français : choix entre quatre situations, instructions adaptées pour la préparation, le scan ou l'appairage privé, et aide à l'import.

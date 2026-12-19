@@ -2,7 +2,7 @@ name: Heltec V3 firmware CI
 
 on:
   push:
-    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3, candidate/rc.19-heltec-v3, candidate/rc.20-heltec-v3]
+    branches: [feature/web-dashboard, dev, stable, candidate/rc.16-heltec-v3, candidate/rc.17-heltec-v3, candidate/rc.18-heltec-v3, candidate/rc.19-heltec-v3, candidate/rc.20-heltec-v3, candidate/rc.21-heltec-v3]
     paths:
       - "components/**"
       - "config/examples/**"
@@ -11,6 +11,8 @@ on:
       - "scripts/check_io_secrets.py"
       - "scripts/requirements-io-tools.txt"
       - "scripts/install_io.py"
+      - "scripts/install_io_gui.py"
+      - "Demarrer_installation_Windows.cmd"
       - "scripts/io_backup.py"
       - "scripts/requirements-io-backup.txt"
       - "scripts/check_io_updates.py"
@@ -26,6 +28,8 @@ on:
       - "scripts/check_io_secrets.py"
       - "scripts/requirements-io-tools.txt"
       - "scripts/install_io.py"
+      - "scripts/install_io_gui.py"
+      - "Demarrer_installation_Windows.cmd"
       - "scripts/io_backup.py"
       - "scripts/requirements-io-backup.txt"
       - "scripts/check_io_updates.py"
@@ -103,6 +107,8 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install PyYAML==6.0.3
       - run: python tests/web/test_install_io.py
+      - run: python -m py_compile scripts/install_io_gui.py
+      - run: python -S scripts/install_io.py --help
 
   dependency-audit:
     runs-on: ubuntu-latest
@@ -183,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [migration, daily]
+        profile: [migration, pairing, daily]
     steps:
       - uses: actions/checkout@v4
         with:

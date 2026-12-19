@@ -17,6 +17,7 @@ Mise à jour : 2026-12-19. Objectif : remplacer TaHoma sur les équipements IO c
 | 1.0.0-rc.18 | Métadonnées techniques internes, activité HA lisible et web authentifié | Tests hôtes, CI et essais matériels requis |
 | 1.0.0-rc.19 | Ouverture piétonne opt-in, bouton HA et commande web dédiée | Essai RC.18 positif sur Axovia ; CI et validation RC.19 requises |
 | 1.0.0-rc.20 | Assistant débutant pour l'ajout d'appareils IO | Compilations locales réussies ; CI et essais physiques requis |
+| 1.0.0-rc.21 | Assistant graphique sans TaHoma, mode simple et outils avancés | CI et essais matériels requis |
 | 1.0.0 | Version stable | Conditionnée aux essais réels, dont Axovia 3S io |
 
 ## rc.10 — Portails et accès

@@ -1,8 +1,8 @@
 # Home IO Control — édition communautaire française
 
-**Version candidate : v1.0.0-rc.20 (19 décembre 2026). Compilations locales réussies (ESPHome 2026.12.1) ; CI et validation matérielle requises.**
+**Version candidate : v1.0.0-rc.21 (19 décembre 2026). Trois compilations locales réussies (ESPHome 2026.12.1) ; CI et validation matérielle requises.**
 
-Nouveauté : [assistant guidé d'ajout d'appareils IO](docs/fr/gestionnaire-equipements.md), du choix de la situation jusqu'à l'import et la configuration YAML. Les opérations radio et le flash restent dans ESPHome / Home Assistant.
+Nouveauté : [démarrer en mode simple ou avancé](docs/fr/demarrer-rc21.md), avec un assistant graphique Windows qui prépare une nouvelle installation IO sans TaHoma ou une migration. Le site local guide l’ajout étape par étape ; le mode avancé regroupe les diagnostics et un rapport technique numérique sans identifiants. Les opérations radio et le flash restent dans ESPHome / Home Assistant.
 
 Depuis rc.19 : ouverture piétonne activable explicitement pour un portail vérifié (Axovia 3S io, sous-type 58), bouton natif Home Assistant et commande locale dédiée. Code radio et suivi automatique rc.17 inchangés. Voir [ouverture piétonne rc.19](docs/fr/ouverture-pietonne-rc19.md). Les [métadonnées internes rc.18](docs/fr/metadonnees-locales-rc18.md) restent hors de l’activité HA.
 
@@ -11,6 +11,8 @@ Ce dépôt est un fork indépendant de [Home IO Control](https://github.com/labe
 Le code original et ses mentions de licence restent inchangés. Cette édition n'est ni un produit Somfy officiel, ni une version officielle du projet amont.
 
 ## Documentation
+
+- [Commencer ici : nouvelle installation, migration et mise à jour rc.21](docs/fr/demarrer-rc21.md)
 
 - [Assistant d'installation local (Windows/Linux)](docs/fr/assistant-installation.md)
 - [Installation française et validation](docs/fr/installation.md)

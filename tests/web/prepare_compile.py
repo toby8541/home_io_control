@@ -13,9 +13,9 @@ if any(target.iterdir()):
     raise SystemExit("Use an empty target directory.")
 examples = root / "config/examples"
 profile = sys.argv[2] if len(sys.argv) > 2 else "daily"
-if profile not in ("migration", "daily"):
+if profile not in ("migration", "pairing", "daily"):
     raise SystemExit("Unknown test profile.")
-filename = "heltec-v3-fr.yaml" if profile == "migration" else "heltec-v3-quotidien.yaml"
+filename = {"migration": "heltec-v3-fr.yaml", "pairing": "heltec-v3-appairage.yaml", "daily": "heltec-v3-quotidien.yaml"}[profile]
 starter = (examples / filename).read_text(encoding="utf-8")
 radio_commit = json.loads((root / "release-info.json").read_text(encoding="utf-8"))["radio_commit"]
 old = f"""  - source:

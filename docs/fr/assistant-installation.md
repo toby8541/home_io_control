@@ -1,4 +1,6 @@
-# Assistant d'installation local — rc.12
+# Assistant d'installation local — parcours historique de migration
+
+**rc.21 :** [commencer ici](demarrer-rc21.md) pour l’assistant graphique et la nouvelle installation sans TaHoma. Le guide ci-dessous traite spécifiquement de la migration ; ne pas l’utiliser pour régénérer les clés d’une passerelle existante.
 
 Ce nouvel assistant prépare les fichiers avant que la carte soit branchée. Il est conçu pour Windows et Linux, à partir d'une copie locale de notre dépôt. Il n'installe ni ESPHome ni un firmware, ne contacte pas TaHoma et n'exécute aucune commande radio. Il n'écrase aucun fichier existant. Le premier flash et la migration restent volontaires.
 
@@ -38,7 +40,7 @@ Le modèle quotidien ne contient ni secrets supplémentaires ni appareils fictif
 
 1. Dans Home Assistant OS, ouvrir ESPHome Device Builder, créer io-homecontrol, remplacer le YAML de ce nouvel appareil par le profil migration.
 2. Copier les fichiers OLED dans le même dossier que le YAML si utilisés. Fusionner manuellement les entrées de secrets nécessaires dans le secrets.yaml partagé : ne jamais écraser celui d'autres appareils et ne jamais dupliquer les entrées. Les Wi-Fi existants peuvent être conservés s'ils sont corrects.
-3. Vérifier la configuration dans ESPHome puis compiler, flasher par USB (câble de données). Ne pas flasher les binaires de CI. Le profil est épinglé à la révision du manifeste, cible CI ESPHome 2026.11.3. Ajouter ensuite l'appareil ESPHome à HA avec sa clé API locale. Vérifier l'écran et la radio.
+3. Vérifier la configuration dans ESPHome puis compiler, flasher par USB (câble de données). Ne pas flasher les binaires de CI. Le profil est épinglé à la révision du manifeste, cible CI ESPHome 2026.12.1. Ajouter ensuite l'appareil ESPHome à HA avec sa clé API locale. Vérifier l'écran et la radio.
 
 Contrôle facultatif des formats sur le poste local :
 

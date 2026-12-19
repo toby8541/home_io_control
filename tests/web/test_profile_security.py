@@ -23,6 +23,12 @@ class ProfileSecurityTests(unittest.TestCase):
         self.assertNotIn("\nweb_server:",migration)
         self.assertIn("hioc_web: !include io-web-dashboard.yaml",daily)
         self.assertIn("level: INFO",daily)
+    def test_first_pairing_profile(self):
+        text=(EXAMPLES/"heltec-v3-appairage.yaml").read_text(encoding="utf-8")
+        for field in ("discover_and_pair_button: true","accept_foreign_pairing: false","scan_paired_devices_button: true","key: !secret io_api_key","password: !secret io_ota_password","system_key: !secret io_system_key"):
+            self.assertIn(field,text)
+        self.assertNotIn("hioc_web:",text)
+        self.assertNotIn("web_server:",text)
     def test_web(self):
         web=(EXAMPLES/"io-web-dashboard.yaml").read_text(encoding="utf-8")
         for s in ('type: digest','username: !secret io_web_user','password: !secret io_web_password','log: false','include_internal: false','enable_private_network_access: false','ota: false','css_url: ""','js_url: ""'):

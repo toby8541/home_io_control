@@ -15,8 +15,15 @@ import secrets
 import stat
 import warnings
 
-import yaml
-from check_io_secrets import UniqueLoader
+# Preparing files needs only the Python standard library. The optional
+# duplicate-safe YAML checker still requires PyYAML.
+try:
+    import yaml
+    from check_io_secrets import UniqueLoader
+except ModuleNotFoundError as exc:
+    if exc.name != "yaml":
+        raise
+    yaml = UniqueLoader = None
 from check_io_updates import read_local
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,22 +92,22 @@ def make_values(ssid, password):
     }
 
 def render_profile(text, profile, oled, manifest):
-    if profile not in ("migration", "daily"):
+    if profile not in ("migration", "pairing", "daily"):
         raise ValueError("Unknown profile")
     if ('hioc_release: "' + manifest["version"] + '"') not in text or (
         "ref: " + manifest["radio_commit"]) not in text:
         raise ValueError("Profile/manifest mismatch")
     if text.count(OLED_LINE) != 1:
         raise ValueError("Unexpected OLED package")
-    expected = "true" if profile == "migration" else "false"
     for flag in ("discover_and_pair_button", "accept_foreign_pairing", "scan_paired_devices_button"):
+        expected = "true" if profile == "migration" or (profile == "pairing" and flag != "accept_foreign_pairing") else "false"
         if text.count("  " + flag + ": " + expected + "\n") != 1:
             raise ValueError("Unexpected profile flag")
     web = "  hioc_web: !include io-web-dashboard.yaml\n"
-    if text.count(web) != (0 if profile == "migration" else 1):
+    if text.count(web) != (1 if profile == "daily" else 0):
         raise ValueError("Unexpected web package")
     if not oled:
-        anchor = "packages:\n" + OLED_LINE if profile == "migration" else OLED_LINE
+        anchor = "packages:\n" + OLED_LINE if profile != "daily" else OLED_LINE
         if text.count(anchor) != 1:
             raise ValueError("Unexpected package structure")
         text = text.replace(anchor, "")
@@ -112,13 +119,17 @@ def private_write(path, data):
     with os.fdopen(fd, "wb") as handle:
         handle.write(data)
 
-def bundle_files(root, values, oled):
+def bundle_files(root, values, oled, scenario="migration"):
+    if scenario not in ("new", "migration"):
+        raise ValueError("Unknown installation scenario")
+    private_dir = "appairage" if scenario == "new" else "migration"
     root = Path(root)
     manifest = read_local(root / "release-info.json")
     examples = root / "config/examples"
     if invalid_fields(values, daily=True):
         raise ValueError("Invalid secrets")
-    migration = render_profile((examples / "heltec-v3-fr.yaml").read_text(encoding="utf-8"), "migration", oled, manifest)
+    private_filename = "heltec-v3-appairage.yaml" if scenario == "new" else "heltec-v3-fr.yaml"
+    private_profile = render_profile((examples / private_filename).read_text(encoding="utf-8"), "pairing" if scenario == "new" else "migration", oled, manifest)
     daily = render_profile((examples / "heltec-v3-quotidien.yaml").read_text(encoding="utf-8"), "daily", oled, manifest)
     # Quoted JSON string literals are also valid YAML double-quoted scalars.
     # No comments or input strings are interpolated as YAML source.
@@ -126,8 +137,8 @@ def bundle_files(root, values, oled):
         k + ": " + json.dumps(v, ensure_ascii=False) + "\n" for k, v in values.items()
     )
     files = {
-        "migration/io-homecontrol.yaml": migration.encode("utf-8"),
-        "migration/secrets.yaml": secret_yaml.encode("utf-8"),
+        private_dir + "/io-homecontrol.yaml": private_profile.encode("utf-8"),
+        private_dir + "/secrets.yaml": secret_yaml.encode("utf-8"),
         "quotidien/io-homecontrol.yaml.example": daily.encode("utf-8"),
         "release-info.json": (root / "release-info.json").read_bytes(),
     }
@@ -135,7 +146,7 @@ def bundle_files(root, values, oled):
         files["quotidien/" + name] = (examples / name).read_bytes()
     if oled:
         for name in OLED_FILES:
-            files["migration/" + name] = (examples / name).read_bytes()
+            files[private_dir + "/" + name] = (examples / name).read_bytes()
     guide = (
         "HOME IO CONTROL - " + manifest["version"] + "\n"
         "Cible ESPHome CI : " + manifest["esphome"] + "\n"
@@ -156,10 +167,38 @@ def bundle_files(root, values, oled):
         "   Tester sans Internet puis sans TaHoma avant de modifier les automatismes et conserver un retour arriere.\n\n"
         "Aucune installation ni communication radio n'a ete effectuee par cet outil. Les secrets ne sont pas chiffres.\n"
     )
+    if scenario == "new":
+        guide = (
+            "HOME IO CONTROL - " + manifest["version"] + "\n"
+            "NOUVELLE INSTALLATION SANS TAHOMA\n"
+            "Cible ESPHome : " + manifest["esphome"] + "\n"
+            "Ces fichiers sont privés : ne jamais les envoyer à GitHub.\n\n"
+            "1. Brancher l’antenne 868 MHz avant de brancher la carte Heltec par USB.\n"
+            "2. Dans ESPHome Device Builder, créer io-homecontrol. Copier les fichiers du dossier appairage. "
+            "Fusionner les entrées de secrets.yaml avec le fichier ESPHome existant, sans écraser ses autres secrets.\n"
+            "   Les clés IO générées sont votre nouvelle identité : conserver ces mêmes valeurs définitivement. "
+            "Il n’est pas nécessaire de récupérer une clé TaHoma.\n"
+            "3. Valider, compiler et installer le premier firmware par USB. Ajouter la passerelle dans Home Assistant "
+            "avec sa clé API locale. Le serveur web est volontairement absent pendant l’appairage.\n"
+            "4. Suivre la notice d’un seul appareil IO à la fois pour ouvrir sa fenêtre d’association. "
+            "Dans Home Assistant, utiliser Discover & Pair puis vérifier Last Pairing Result. "
+            "Écouter esphome.home_io_control_action_result avant Scan Paired Devices. "
+            "Conserver uniquement le champ message expurgé du scan ; ne partager aucune clé ni aucun journal. "
+            "Si le modèle ne répond pas, vérifier sa compatibilité avant tout nouvel essai.\n"
+            "5. Ajouter les appareils reconnus dans le YAML réel ; valider et compiler. "
+            "Pour activer l’interface quotidienne : retirer les options d’appairage, conserver les secrets et les appareils, "
+            "passer le logger en INFO, ajouter le package hioc_web avec les deux fichiers web du dossier quotidien. "
+            "Le modèle quotidien est un exemple NON ACTIF, ne jamais écraser le YAML réel.\n"
+            "   On peut aussi revenir au profil quotidien après le scan, importer le rapport dans le site local, "
+            "puis recopier le YAML généré avant de compiler et installer une dernière fois.\n"
+            "6. Tester chaque appareil et sa télécommande en sécurité. Sauvegarder le YAML, les clés et les modules. "
+            "Consulter docs/fr/demarrer-rc21.md pour les étapes détaillées.\n\n"
+            "L’assistant ne réalise aucun flash, scan ni commande radio. Les secrets ne sont pas chiffrés.\n"
+        )
     files["LISEZ-MOI.txt"] = guide.encode("utf-8")
     return files
 
-def prepare(output, values, oled=True, root=ROOT):
+def prepare(output, values, oled=True, root=ROOT, scenario="migration"):
     # Work outside the source checkout. Reject an existing directory, including an empty one.
     given = Path(output).expanduser()
     if given.is_symlink() or given.exists():
@@ -167,15 +206,42 @@ def prepare(output, values, oled=True, root=ROOT):
     dest = given.resolve()
     if dest.is_relative_to(Path(root).resolve()) or not dest.parent.is_dir():
         raise ValueError("Choose a new directory outside the checkout, with an existing parent")
-    files = bundle_files(root, values, oled)
+    files = bundle_files(root, values, oled, scenario)
     dest.mkdir(mode=0o700, exist_ok=False)
-    for sub in ("migration", "quotidien"):
+    for sub in (("appairage" if scenario == "new" else "migration"), "quotidien"):
         (dest / sub).mkdir(mode=0o700, exist_ok=False)
     for name, data in files.items():
         private_write(dest / name, data)
     return dest
 
+def prepare_from_form(parent, folder, scenario, ssid, password, confirmation, oled):
+    """Form boundary: validate without echoing any credential or exception."""
+    if scenario not in ("new", "migration"):
+        raise ValueError("Choisissez votre type d'installation.")
+    if not parent or not Path(parent).is_dir():
+        raise ValueError("Choisissez un dossier de destination existant.")
+    if not folder or Path(folder).name != folder or folder in (".", "..") or any(c in folder for c in '/\\:*?"<>|') or folder.endswith((" ", ".")):
+        raise ValueError("Saisissez un nom de dossier simple, sans caractère spécial.")
+    if not valid_text(ssid, 1, 32):
+        raise ValueError("Le nom du Wi-Fi doit contenir de 1 à 32 octets.")
+    if not valid_wifi_password(password):
+        raise ValueError("Le mot de passe Wi-Fi doit contenir 8 à 63 octets (ou 64 caractères hexadécimaux).")
+    if password != confirmation:
+        raise ValueError("Les deux mots de passe ne correspondent pas.")
+    destination = Path(parent) / folder
+    if destination.exists() or destination.is_symlink() or destination.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError("Choisissez un nouveau dossier, en dehors du code source. Aucun fichier existant ne sera remplacé.")
+    values = make_values(ssid, password)
+    try:
+        return prepare(destination, values, oled, scenario=scenario)
+    except (OSError, ValueError):
+        raise ValueError("Impossible de préparer le dossier. Vérifiez la destination et les droits. Si un dossier partiel existe, protégez-le avant de le supprimer manuellement.") from None
+
+
+
 def check_file(path, daily=False):
+    if yaml is None:
+        return False, ["PyYAML est requis pour vérifier un fichier existant."]
     try:
         path = Path(path)
         if path.is_symlink() or not path.is_file():
@@ -212,6 +278,7 @@ def main(argv=None):
     create = sub.add_parser("prepare", help="Preparer un dossier neuf.")
     create.add_argument("destination", type=Path)
     create.add_argument("--without-oled", action="store_true", help="Ne pas inclure le module OLED.")
+    create.add_argument("--scenario", choices=("new", "migration"), default="migration", help="new : sans TaHoma ; migration : box existante.")
     check = sub.add_parser("check-secrets", help="Verifier les formats du secrets.yaml local.")
     check.add_argument("file", type=Path)
     check.add_argument("--daily", action="store_true", help="Verifier aussi les deux identifiants web.")
@@ -230,7 +297,7 @@ def main(argv=None):
         if candidate.resolve().is_relative_to(ROOT.resolve()) or not candidate.resolve().parent.is_dir():
             raise ValueError()
         print("Heltec V3/V3.2/V3.4 SX1262 EU868 uniquement. Antenne avant alimentation.")
-        print("Migration privee sans serveur web ; modele quotidien separe.")
+        print("Nouvelle installation, appairage sans TaHoma." if args.scenario == "new" else "Migration privee sans serveur web ; modele quotidien separe.")
         if input("Confirmer cette preparation locale (oui/non) : ").strip().lower() != "oui":
             print("Annule. Aucun fichier cree.")
             return 1
@@ -240,7 +307,7 @@ def main(argv=None):
         if password != again:
             raise ValueError()
         values = make_values(ssid, password)
-        prepare(candidate, values, not args.without_oled)
+        prepare(candidate, values, not args.without_oled, scenario=args.scenario)
     except (Exception, KeyboardInterrupt):
         print("Preparation interrompue : verifier destination neuve, fichiers sources et saisie privee.")
         print("Si un nouveau dossier partiel a ete cree, le proteger et le supprimer manuellement avant de recommencer.")

@@ -1,4 +1,6 @@
-# Gestionnaire d'équipements — rc.5
+# Gestionnaire d'équipements
+
+Depuis rc.21, deux modes sont disponibles : Simple (étapes une par une, reprise avec le résultat de scan) et Avancé. Pour une première installation, voir [le guide rc.21](demarrer-rc21.md).
 
 Le gestionnaire transforme localement un rapport de découverte expurgé en brouillon YAML. Il ne lance aucune émission radio et ne modifie aucun fichier de configuration. L'objectif est de simplifier la migration TaHoma tout en conservant la séparation de sécurité rc.4.
 

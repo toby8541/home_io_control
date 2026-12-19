@@ -15,7 +15,7 @@ async function until(fn,label="condition",timeout=9000){
   do{if(await fn())return;await pause(40)}while(Date.now()<end);
   assert.fail("Timed out: "+label);
 }
-async function withMock(fn,viewport={width:1100,height:800},initial=fixture()){
+async function withMock(fn,viewport={width:1100,height:800},initial=fixture(),advanced=true){
   const mock=await startMock(0,initial);
   let context;
   try{
@@ -31,7 +31,8 @@ async function withMock(fn,viewport={width:1100,height:800},initial=fixture()){
     await page.goto(mock.url,{waitUntil:"domcontentloaded"});
     await until(async()=>((await page.locator("#hioc-status").textContent())||"").includes("Connecté en local"),"SSE ready");
     await page.locator("#hioc-devices h3").filter({hasText:"Volet Salon"}).first().waitFor();
-    await until(()=>group(card(page,"Volet Salon")).isEnabled(),"local metadata ready");
+    if(advanced)await page.locator("#hioc-mode-pro").click();
+    await until(()=>button(card(page,"Volet Salon"),"Ouvrir").isEnabled(),"local metadata ready");
     await fn(page,mock);
     assert.deepEqual(errors,[],"uncaught browser errors");
     assert.deepEqual(external,[],"unexpected external requests");
@@ -267,3 +268,51 @@ test("assistant ajout débutant : choix, étapes, import et export sans émissio
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(m.posts,[]);
 },{width:390,height:844}));
+
+test("rc21: simple par défaut, premier appairage et outils professionnels isolés", {timeout:40000}, async()=>withMock(async(p,m)=>{
+  const nav=p.locator("nav"),wizard=p.locator("#hioc-wizard");
+  assert.equal(await p.locator("#hioc-mode-simple").getAttribute("aria-pressed"),"true");
+  for(const name of ["Diagnostics","Radio IO","Système","Configuration","Commandes","Outils avancés"])
+    assert.equal(await nav.getByRole("button",{name,exact:true}).count(),0);
+  assert.equal(await p.locator("#hioc-group").isVisible(),false);
+  assert.equal(await button(card(p,"Volet Salon"),"Arrêter").isEnabled(),true);
+  await pageTab(p,"Première installation").click();
+  await p.getByRole("button",{name:/Je n’ai pas de TaHoma/}).click();
+  await assertText(p.locator("#hioc-setup-details"),/Aucune récupération TaHoma/);
+  await p.locator("#hioc-setup-next").click();
+  await assertText(wizard,/Étape 1 sur 4.*sans serveur web/s);
+  assert.equal(await wizard.getByRole("heading",{name:/Appairer depuis Home Assistant/}).count(),0);
+  await wizard.getByRole("button",{name:"Étape suivante"}).click();
+  await assertText(wizard,/Étape 2 sur 4/);
+  await wizard.getByRole("button",{name:"Étape suivante"}).click();
+  await assertText(wizard,/Étape 3 sur 4.*Discover & Pair/s);
+  await wizard.getByRole("button",{name:"Étape suivante"}).click();
+  await wizard.getByRole("button",{name:"J’ai récupéré le rapport"}).click();
+  assert.equal(await p.locator("#hioc-manager-guided").isVisible(),true);
+  await pageTab(p,"Première installation").click();
+  await p.getByRole("button",{name:/Je possède déjà une TaHoma/}).click();
+  await p.locator("#hioc-setup-next").click();
+  assert.equal(await p.locator("#hioc-migration-page").isVisible(),true);
+  await p.locator("#hioc-mode-pro").click();
+  await pageTab(p,"Outils avancés").click();
+  await p.locator("#hioc-pro-generate").click();
+  const report=JSON.parse(await p.locator("#hioc-pro-report").inputValue());
+  assert.equal(report.connected,true);
+  assert.equal(report.web_version,"1.0.0-rc.21");
+  assert.equal(report.system.heap,102400);
+  assert.ok(report.radio.length>0);
+  assert.doesNotMatch(JSON.stringify(report),/Volet|SYNTHETIC_PRIVATE_SENTINEL|192\.168|controller/);
+  assert.equal(await p.locator("#hioc-pro-copy").isEnabled(),true);
+  await p.locator("#hioc-mode-simple").click();
+  assert.equal(await p.locator("#hioc-pro-page").isVisible(),false);
+  assert.equal(await p.locator("#hioc-pro-report").inputValue(),"");
+  await pageTab(p,"Ajouter un appareil").click();
+  await wizard.getByRole("button",{name:"Retour",exact:true}).click();
+  // Reopening the interface after private pairing is a separate session.
+  await p.reload({waitUntil:"domcontentloaded"});
+  await pageTab(p,"Ajouter un appareil").click();
+  await wizard.getByRole("button",{name:"J’ai déjà le résultat du scan"}).click();
+  assert.equal(await p.locator("#hioc-manager-guided").isVisible(),true);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  assert.deepEqual(m.posts,[]);
+},{width:390,height:844},fixture(),false));
